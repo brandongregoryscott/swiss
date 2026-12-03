@@ -1450,10 +1450,10 @@ USAGE
 
 FLAGS
   -c, --copy               Also copy the result to the clipboard
-  -d, --digits=<value>     [default: 1] How many random digits to add to the end
+  -d, --digits=<value>     How many random digits to add to the end
   -n, --count=<value>      [default: 1] How many to generate, one per line
   -s, --separator=<value>  [default: random] What goes between words: any text, "" for nothing, or "random" for one of _
-                           . - per gap
+                           . - or 0-9 per gap
   -w, --words=<value>      [default: 4] How many words each passphrase has
       --case=<option>      [default: mixed] How each word is capitalized (mixed picks one of the others per word)
                            <options: lower|upper|title|mixed>
@@ -1463,19 +1463,19 @@ DESCRIPTION
 
   Each word is picked at random from the EFF's list of 7,775 easy-to-type words, using a cryptographically secure
   generator. By default every word is lowercase, UPPERCASE or Titlecase at random and every gap has a random separator
-  (_ . -), so a passphrase is longer to guess than its words alone. The strength in bits is printed to stderr: 64 is
-  strong for most accounts, and 80 or more is overkill.
+  (_ . - or a digit), so a passphrase is longer to guess than its words alone. The strength in bits is printed to
+  stderr: 64 is strong for most accounts, and 80 or more is overkill.
 
 EXAMPLES
   $ swiss gen passphrase
 
-  Generate 6 words with no number, and copy it
+  Generate 6 words ending in 2 digits, and copy it
 
-    $ swiss gen passphrase -w 6 --digits 0 -c
+    $ swiss gen passphrase -w 6 -d 2 -c
 
   Generate a plain Correct-Horse-Battery-Staple style one
 
-    $ swiss gen passphrase --case title -s - --digits 0
+    $ swiss gen passphrase --case title -s -
 ```
 
 ## `swiss gen password`

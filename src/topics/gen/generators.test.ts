@@ -6,7 +6,7 @@ describe("Generators", () => {
     describe("passphrase", () => {
         const base = {
             case: "mixed",
-            digits: 1,
+            digits: 0,
             separator: "random",
             words: 4,
         } as const;
@@ -14,7 +14,7 @@ describe("Generators", () => {
         it("has the words, separators and digits asked for", () => {
             for (let index = 0; index < 50; index++) {
                 expect(Generators.passphrase(base)).toMatch(
-                    /^[A-Za-z]+([_.-][A-Za-z]+){3}[0-9]$/
+                    /^[A-Za-z]+([_.0-9-][A-Za-z]+){3}$/
                 );
             }
         });
@@ -84,7 +84,7 @@ describe("Generators", () => {
                 })
             ).toBeCloseTo(4 * words);
             expect(Generators.passphraseEntropy(base)).toBeCloseTo(
-                4 * (words + Math.log2(3)) + 3 * Math.log2(3) + Math.log2(10)
+                4 * (words + Math.log2(3)) + 3 * Math.log2(13)
             );
         });
     });

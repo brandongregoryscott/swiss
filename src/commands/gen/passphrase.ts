@@ -5,17 +5,16 @@ import { Generators } from "../../topics/gen/generators.js";
 export default class GenPassphrase extends GenCommand {
     static override description = `Generate memorable random passphrases, like red_PANDA.jumpsLONGINGLY7.
 
-Each word is picked at random from the EFF's list of 7,775 easy-to-type words, using a cryptographically secure generator. By default every word is lowercase, UPPERCASE or Titlecase at random and every gap has a random separator (_ . -), so a passphrase is longer to guess than its words alone. The strength in bits is printed to stderr: 64 is strong for most accounts, and 80 or more is overkill.`;
+Each word is picked at random from the EFF's list of 7,775 easy-to-type words, using a cryptographically secure generator. By default every word is lowercase, UPPERCASE or Titlecase at random and every gap has a random separator (_ . - or a digit), so a passphrase is longer to guess than its words alone. The strength in bits is printed to stderr: 64 is strong for most accounts, and 80 or more is overkill.`;
 
     static override examples = [
         "<%= config.bin %> <%= command.id %>",
         {
-            command: "<%= config.bin %> <%= command.id %> -w 6 --digits 0 -c",
-            description: "Generate 6 words with no number, and copy it",
+            command: "<%= config.bin %> <%= command.id %> -w 6 -d 2 -c",
+            description: "Generate 6 words ending in 2 digits, and copy it",
         },
         {
-            command:
-                "<%= config.bin %> <%= command.id %> --case title -s - --digits 0",
+            command: "<%= config.bin %> <%= command.id %> --case title -s -",
             description:
                 "Generate a plain Correct-Horse-Battery-Staple style one",
         },
@@ -31,7 +30,7 @@ Each word is picked at random from the EFF's list of 7,775 easy-to-type words, u
         })(),
         digits: Flags.integer({
             char: "d",
-            default: 1,
+            default: 0,
             description: "How many random digits to add to the end",
             min: 0,
         }),
@@ -39,7 +38,7 @@ Each word is picked at random from the EFF's list of 7,775 easy-to-type words, u
             char: "s",
             default: "random",
             description:
-                'What goes between words: any text, "" for nothing, or "random" for one of _ . - per gap',
+                'What goes between words: any text, "" for nothing, or "random" for one of _ . - or 0-9 per gap',
         }),
         words: Flags.integer({
             char: "w",

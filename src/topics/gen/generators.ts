@@ -50,8 +50,9 @@ const PASSPHRASE_CASES = ["lower", "upper", "title", "mixed"] as const;
 
 const MIXED_CASES = ["lower", "upper", "title"] as const;
 
-// Separators that don't need quoting in most shells, .env files or URLs, and that sites accept.
-const PASSPHRASE_SEPARATORS = "_.-";
+// Separators that don't need quoting in most shells, .env files or URLs, and that sites accept,
+// plus digits so a passphrase has numbers without needing some on the end.
+const PASSPHRASE_SEPARATORS = "_.-0123456789";
 
 const SECRET_ENCODINGS = ["base64", "base64url", "hex"] as const;
 
