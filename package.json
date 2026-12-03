@@ -72,7 +72,7 @@
                 "description": "View and edit the env files in a project, like a monorepo's apps/*/.env"
             },
             "gen": {
-                "description": "Generate IDs, slugs, AWS ARNs, JWTs, IP and MAC addresses, hashes, passwords, secrets, lorem ipsum and fake data"
+                "description": "Generate IDs, slugs, AWS ARNs, JWTs, IP and MAC addresses, hashes, passwords, passphrases, secrets, lorem ipsum and fake data"
             },
             "git": {
                 "description": "Git workflows with recovery checks"

@@ -3,6 +3,92 @@ import { describe, expect, it } from "vitest";
 import { GeneratorError, Generators } from "./generators.js";
 
 describe("Generators", () => {
+    describe("passphrase", () => {
+        const base = {
+            case: "mixed",
+            digits: 1,
+            separator: "random",
+            words: 4,
+        } as const;
+
+        it("has the words, separators and digits asked for", () => {
+            for (let index = 0; index < 50; index++) {
+                expect(Generators.passphrase(base)).toMatch(
+                    /^[A-Za-z]+([_.-][A-Za-z]+){3}[0-9]$/
+                );
+            }
+        });
+
+        it("uses the separator and case given", () => {
+            expect(
+                Generators.passphrase({
+                    ...base,
+                    case: "lower",
+                    digits: 0,
+                    separator: "",
+                })
+            ).toMatch(/^[a-z]+$/);
+            expect(
+                Generators.passphrase({
+                    ...base,
+                    case: "upper",
+                    digits: 0,
+                    separator: "/",
+                })
+            ).toMatch(/^[A-Z]+(\/[A-Z]+){3}$/);
+            expect(
+                Generators.passphrase({
+                    ...base,
+                    case: "title",
+                    digits: 3,
+                    separator: " ",
+                })
+            ).toMatch(/^[A-Z][a-z]+( [A-Z][a-z]+){3}[0-9]{3}$/);
+        });
+
+        it("mixes the cases of words", () => {
+            const kinds = new Set<string>();
+            for (let index = 0; index < 200; index++) {
+                for (const word of Generators.passphrase({
+                    ...base,
+                    digits: 0,
+                    separator: " ",
+                }).split(" ")) {
+                    kinds.add(
+                        word === word.toLowerCase()
+                            ? "lower"
+                            : word === word.toUpperCase()
+                              ? "upper"
+                              : "title"
+                    );
+                }
+            }
+
+            expect(kinds).toEqual(new Set(["lower", "upper", "title"]));
+        });
+
+        it("rejects no words", () => {
+            expect(() => Generators.passphrase({ ...base, words: 0 })).toThrow(
+                GeneratorError
+            );
+        });
+
+        it("counts every random choice in the entropy", () => {
+            const words = Math.log2(7775);
+            expect(
+                Generators.passphraseEntropy({
+                    ...base,
+                    case: "lower",
+                    digits: 0,
+                    separator: "-",
+                })
+            ).toBeCloseTo(4 * words);
+            expect(Generators.passphraseEntropy(base)).toBeCloseTo(
+                4 * (words + Math.log2(3)) + 3 * Math.log2(3) + Math.log2(10)
+            );
+        });
+    });
+
     describe("password", () => {
         it("has the length and one of each kind of character", () => {
             for (let index = 0; index < 50; index++) {

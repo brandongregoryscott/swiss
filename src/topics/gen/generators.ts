@@ -2,6 +2,7 @@ import { faker } from "@faker-js/faker";
 import { times } from "lodash-es";
 import { createHash, randomBytes, randomInt } from "node:crypto";
 import { UserError } from "../../shared/errors.js";
+import { PASSPHRASE_WORDS } from "./wordlist.js";
 
 type HashAlgorithm = keyof typeof HASH_LENGTHS;
 
@@ -25,6 +26,17 @@ type MacOptions = {
     upper?: boolean;
 };
 
+type PassphraseCase = (typeof PASSPHRASE_CASES)[number];
+
+type PassphraseOptions = {
+    case: PassphraseCase;
+    // Random digits added to the end.
+    digits: number;
+    // Put between words. "random" picks one of PASSPHRASE_SEPARATORS for each gap.
+    separator: string;
+    words: number;
+};
+
 type PasswordOptions = {
     symbols: boolean;
 };
@@ -32,6 +44,14 @@ type PasswordOptions = {
 type SecretEncoding = (typeof SECRET_ENCODINGS)[number];
 
 type UuidVersion = 4 | 7;
+
+// mixed gives each word lower, UPPER or Title case at random, like red_PANDA.jumpsLONGINGLY7.
+const PASSPHRASE_CASES = ["lower", "upper", "title", "mixed"] as const;
+
+const MIXED_CASES = ["lower", "upper", "title"] as const;
+
+// Separators that don't need quoting in most shells, .env files or URLs, and that sites accept.
+const PASSPHRASE_SEPARATORS = "_.-";
 
 const SECRET_ENCODINGS = ["base64", "base64url", "hex"] as const;
 
@@ -72,6 +92,7 @@ class Generators {
     static readonly IP_NETWORKS = IP_NETWORKS;
     static readonly LOREM_UNITS = LOREM_UNITS;
     static readonly MAC_FORMATS = MAC_FORMATS;
+    static readonly PASSPHRASE_CASES = PASSPHRASE_CASES;
     static readonly SECRET_ENCODINGS = SECRET_ENCODINGS;
 
     // The hex digest of text, or random hex the same length as one when there's no text.
@@ -168,6 +189,64 @@ class Generators {
         }
     }
 
+    // Random words, like red_PANDA.jumpsLONGINGLY7. It uses crypto's unbiased randomInt for every
+    // choice, so it's safe for real credentials.
+    static passphrase(options: PassphraseOptions): string {
+        if (options.words < 1) {
+            throw new GeneratorError("Passphrases need at least one word");
+        }
+        const pick = <T>(items: ArrayLike<T>): T =>
+            items[randomInt(items.length)]!;
+        let passphrase = "";
+        for (let index = 0; index < options.words; index++) {
+            if (index > 0) {
+                passphrase +=
+                    options.separator === "random"
+                        ? pick(PASSPHRASE_SEPARATORS)
+                        : options.separator;
+            }
+            const word = pick(PASSPHRASE_WORDS);
+            switch (
+                options.case === "mixed" ? pick(MIXED_CASES) : options.case
+            ) {
+                case "lower": {
+                    passphrase += word;
+                    break;
+                }
+
+                case "title": {
+                    passphrase += word[0]!.toUpperCase() + word.slice(1);
+                    break;
+                }
+
+                default: {
+                    passphrase += word.toUpperCase();
+                }
+            }
+        }
+        for (let index = 0; index < options.digits; index++) {
+            passphrase += randomInt(10);
+        }
+        return passphrase;
+    }
+
+    // Bits of entropy in a passphrase made with these options, counting every random choice: the
+    // words, their case, the separators and the digits.
+    static passphraseEntropy(options: PassphraseOptions): number {
+        const wordBits = Math.log2(PASSPHRASE_WORDS.length);
+        const caseBits = options.case === "mixed" ? Math.log2(3) : 0;
+        const separatorBits =
+            options.separator === "random"
+                ? Math.log2(PASSPHRASE_SEPARATORS.length) *
+                  Math.max(options.words - 1, 0)
+                : 0;
+        return (
+            options.words * (wordBits + caseBits) +
+            separatorBits +
+            options.digits * Math.log2(10)
+        );
+    }
+
     // Uses crypto rather than faker, so it's safe for real credentials. It has at least one
     // character of each class, regenerating rather than patching one in so the odds stay even.
     static password(length: number, options: PasswordOptions): string {
@@ -241,6 +320,8 @@ export type {
     LoremUnit,
     MacFormat,
     MacOptions,
+    PassphraseCase,
+    PassphraseOptions,
     PasswordOptions,
     SecretEncoding,
     UuidVersion,

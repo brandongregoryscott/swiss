@@ -41,6 +41,7 @@
 - [`swiss gen jwt`](#swiss-gen-jwt)
 - [`swiss gen lorem [UNIT]`](#swiss-gen-lorem-unit)
 - [`swiss gen mac`](#swiss-gen-mac)
+- [`swiss gen passphrase`](#swiss-gen-passphrase)
 - [`swiss gen password`](#swiss-gen-password)
 - [`swiss gen secret`](#swiss-gen-secret)
 - [`swiss gen slug`](#swiss-gen-slug)
@@ -1437,6 +1438,44 @@ EXAMPLES
   Generate a locally administered address like 02-1A-2B-3C-4D-5E
 
     $ swiss gen mac --local -f dash -u
+```
+
+## `swiss gen passphrase`
+
+Generate memorable random passphrases, like red_PANDA.jumpsLONGINGLY7.
+
+```
+USAGE
+  $ swiss gen passphrase [-c] [-n <value>] [--case lower|upper|title|mixed] [-d <value>] [-s <value>] [-w <value>]
+
+FLAGS
+  -c, --copy               Also copy the result to the clipboard
+  -d, --digits=<value>     [default: 1] How many random digits to add to the end
+  -n, --count=<value>      [default: 1] How many to generate, one per line
+  -s, --separator=<value>  [default: random] What goes between words: any text, "" for nothing, or "random" for one of _
+                           . - per gap
+  -w, --words=<value>      [default: 4] How many words each passphrase has
+      --case=<option>      [default: mixed] How each word is capitalized (mixed picks one of the others per word)
+                           <options: lower|upper|title|mixed>
+
+DESCRIPTION
+  Generate memorable random passphrases, like red_PANDA.jumpsLONGINGLY7.
+
+  Each word is picked at random from the EFF's list of 7,775 easy-to-type words, using a cryptographically secure
+  generator. By default every word is lowercase, UPPERCASE or Titlecase at random and every gap has a random separator
+  (_ . -), so a passphrase is longer to guess than its words alone. The strength in bits is printed to stderr: 64 is
+  strong for most accounts, and 80 or more is overkill.
+
+EXAMPLES
+  $ swiss gen passphrase
+
+  Generate 6 words with no number, and copy it
+
+    $ swiss gen passphrase -w 6 --digits 0 -c
+
+  Generate a plain Correct-Horse-Battery-Staple style one
+
+    $ swiss gen passphrase --case title -s - --digits 0
 ```
 
 ## `swiss gen password`
