@@ -68,6 +68,7 @@ class Deploys {
         "COMMIT",
         "DEPLOYED",
         "SOURCE",
+        "TILT",
     ];
 
     static readonly DISPLAY_PATH =
@@ -240,7 +241,7 @@ class Deploys {
         }
     }
 
-    static row(status: DeployStatus, now = new Date()): string[] {
+    static row(status: DeployStatus, tilt = "", now = new Date()): string[] {
         const { deploy } = status;
         return [
             status.repo.name,
@@ -252,6 +253,7 @@ class Deploys {
                       addSuffix: true,
                   }),
             deploy == null ? "" : Deploys.source(deploy.source),
+            tilt,
         ];
     }
 
@@ -331,11 +333,24 @@ async function checkout(repo: DeployRepo, ref: string): Promise<string> {
         );
     }
     for (const file of repo.copy) {
-        const target = path.join(repo.checkout, file);
-        await mkdir(path.dirname(target), { recursive: true });
-        await copyFile(path.join(repo.path, file), target);
+        await copyIfChanged(
+            path.join(repo.path, file),
+            path.join(repo.checkout, file)
+        );
     }
     return Git.run(repo.checkout, "rev-parse", "HEAD");
+}
+
+async function copyIfChanged(source: string, target: string): Promise<void> {
+    const [contents, existing] = await Promise.all([
+        readFile(source),
+        readFile(target).catch(nullIfMissing),
+    ]);
+    if (existing?.equals(contents) === true) {
+        return;
+    }
+    await mkdir(path.dirname(target), { recursive: true });
+    await copyFile(source, target);
 }
 
 async function commonDirOf(dir: string): Promise<string> {

@@ -24,9 +24,9 @@
 - [`swiss date [INPUT]`](#swiss-date-input)
 - [`swiss date diff START [END]`](#swiss-date-diff-start-end)
 - [`swiss deploy branch BRANCH`](#swiss-deploy-branch-branch)
-- [`swiss deploy reset [REPO...] [--pull]`](#swiss-deploy-reset-repo---pull)
+- [`swiss deploy reset [REPO...] [--pull] [--no-wait] [--timeout <value>]`](#swiss-deploy-reset-repo---pull---no-wait---timeout-value)
 - [`swiss deploy status`](#swiss-deploy-status)
-- [`swiss deploy use [WORKTREE...]`](#swiss-deploy-use-worktree)
+- [`swiss deploy use [WORKTREE...] [--no-wait] [--timeout <value>]`](#swiss-deploy-use-worktree---no-wait---timeout-value)
 - [`swiss docker`](#swiss-docker)
 - [`swiss docker prune [TARGET]`](#swiss-docker-prune-target)
 - [`swiss env [SEARCH]`](#swiss-env-search)
@@ -777,20 +777,28 @@ Deploy a branch to a repo's deploy checkout.
 
 ```
 USAGE
-  $ swiss deploy branch BRANCH [--pull] [-r <value>]
+  $ swiss deploy branch BRANCH [--timeout <value>] [--wait] [--pull] [-r <value>]
 
 ARGUMENTS
   BRANCH  The branch to deploy
 
 FLAGS
-  -r, --repo=<value>  The repo to deploy it to, which can be left out when there's only one
-      --pull          Fetch origin and deploy its branch
+  -r, --repo=<value>     The repo to deploy it to, which can be left out when there's only one
+      --pull             Fetch origin and deploy its branch
+      --timeout=<value>  [default: 10m] How long to wait for Tilt to finish rebuilding, like 90s or 15m
+      --[no-]wait        Wait for Tilt to rebuild what it runs from the deploy checkouts
 
 DESCRIPTION
   Deploy a branch to a repo's deploy checkout.
 
   The main clone's local branch is deployed, or origin's when there's no local one. --pull fetches origin first and
   deploys its branch even when there's a local one. Fetching never moves the main clone's own branches.
+
+  When Tilt is running, the command then waits for it to notice the change and rebuild every resource that watches files
+  in the deploy checkouts, and says what was rebuilt. It exits 1 when a rebuild fails, or is still going after
+  --timeout. --no-wait returns as soon as the checkouts have moved, which is also what happens when Tilt isn't running
+  or isn't watching them. Tilt is found the way `tilt get` finds it, so TILT_PORT and TILT_HOST pick one started with
+  --port or --host.
 
   Settings live in the "deploy" section of ~/.config/swiss/config.json (or $XDG_CONFIG_HOME/swiss/config.json), which is
   plain JSON:
@@ -809,16 +817,18 @@ EXAMPLES
     $ swiss deploy branch feature/login --repo api --pull
 ```
 
-## `swiss deploy reset [REPO...] [--pull]`
+## `swiss deploy reset [REPO...] [--pull] [--no-wait] [--timeout <value>]`
 
 Deploy repos' default branches to their deploy checkouts, creating any that don't exist yet.
 
 ```
 USAGE
-  $ swiss deploy reset [REPO...] [--pull]
+  $ swiss deploy reset [REPO...] [--pull] [--no-wait] [--timeout <value>]
 
 FLAGS
-  --pull  Fetch origin and deploy its default branch
+  --pull             Fetch origin and deploy its default branch
+  --timeout=<value>  [default: 10m] How long to wait for Tilt to finish rebuilding, like 90s or 15m
+  --[no-]wait        Wait for Tilt to rebuild what it runs from the deploy checkouts
 
 DESCRIPTION
   Deploy repos' default branches to their deploy checkouts, creating any that don't exist yet.
@@ -826,6 +836,12 @@ DESCRIPTION
   The default branch is the one origin names, or else main or master. Like `swiss deploy branch`, the main clone's local
   branch is deployed unless --pull is passed. Without repo names, every repo is reset. Every name is checked before
   anything moves.
+
+  When Tilt is running, the command then waits for it to notice the change and rebuild every resource that watches files
+  in the deploy checkouts, and says what was rebuilt. It exits 1 when a rebuild fails, or is still going after
+  --timeout. --no-wait returns as soon as the checkouts have moved, which is also what happens when Tilt isn't running
+  or isn't watching them. Tilt is found the way `tilt get` finds it, so TILT_PORT and TILT_HOST pick one started with
+  --port or --host.
 
   Settings live in the "deploy" section of ~/.config/swiss/config.json (or $XDG_CONFIG_HOME/swiss/config.json), which is
   plain JSON:
@@ -862,6 +878,11 @@ DESCRIPTION
   would change what's running. "changed outside swiss" means the checkout was moved by something else, so where its
   commit came from isn't known.
 
+  TILT is what Tilt is doing with the resources that watch files in the checkout: "live" when they're built and running,
+  or which are "building", "queued", "starting", have a "build failed" or "runtime error", or "needs trigger" for a
+  manual resource with changes it hasn't built. "not watched" means no Tilt resource watches the checkout, and it's
+  blank when Tilt isn't running.
+
   What's been deployed is kept in ~/.local/share/swiss/deploys.json (or $XDG_DATA_HOME/swiss/deploys.json).
 
   Settings live in the "deploy" section of ~/.config/swiss/config.json (or $XDG_CONFIG_HOME/swiss/config.json), which is
@@ -877,13 +898,17 @@ EXAMPLES
   $ swiss deploy status
 ```
 
-## `swiss deploy use [WORKTREE...]`
+## `swiss deploy use [WORKTREE...] [--no-wait] [--timeout <value>]`
 
 Deploy worktrees to their repos' deploy checkouts, uncommitted changes and untracked files included.
 
 ```
 USAGE
-  $ swiss deploy use [WORKTREE...]
+  $ swiss deploy use [WORKTREE...] [--no-wait] [--timeout <value>]
+
+FLAGS
+  --timeout=<value>  [default: 10m] How long to wait for Tilt to finish rebuilding, like 90s or 15m
+  --[no-]wait        Wait for Tilt to rebuild what it runs from the deploy checkouts
 
 DESCRIPTION
   Deploy worktrees to their repos' deploy checkouts, uncommitted changes and untracked files included.
@@ -896,6 +921,12 @@ DESCRIPTION
   are. A worktree with nothing uncommitted deploys its HEAD. Every path is checked before anything moves, and each
   checkout is created the first time it's deployed to. Its files git ignores, like node_modules, are kept between
   deploys, and the repo's copy files are copied in from its main clone every time.
+
+  When Tilt is running, the command then waits for it to notice the change and rebuild every resource that watches files
+  in the deploy checkouts, and says what was rebuilt. It exits 1 when a rebuild fails, or is still going after
+  --timeout. --no-wait returns as soon as the checkouts have moved, which is also what happens when Tilt isn't running
+  or isn't watching them. Tilt is found the way `tilt get` finds it, so TILT_PORT and TILT_HOST pick one started with
+  --port or --host.
 
   Run `swiss deploy status` to see what each checkout is running.
 
