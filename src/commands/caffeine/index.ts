@@ -57,16 +57,9 @@ Holds caffeinate's display, idle and system sleep assertions. The system one kee
         }
         if (args.duration != null) {
             const now = new Date();
-            const until = Dates.addDuration(
-                now,
-                Dates.parseDuration(args.duration),
-                Dates.timeZone()
-            );
-            const seconds = Math.ceil((until.getTime() - now.getTime()) / 1000);
-            if (seconds <= 0) {
-                this.error(`${args.duration} isn't a duration in the future`);
-            }
-            caffeinateArgs.push("-t", String(seconds));
+            const ms = Dates.durationMs(args.duration, Dates.timeZone(), now);
+            const until = new Date(now.getTime() + ms);
+            caffeinateArgs.push("-t", String(Math.ceil(ms / 1000)));
             limits.push(
                 `until ${this.style("bold", format(until, isToday(until) ? "HH:mm" : "EEE d MMM HH:mm"))}`
             );

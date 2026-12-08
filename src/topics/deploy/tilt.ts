@@ -1,7 +1,7 @@
 import { compact, isEmpty, max } from "lodash-es";
-import path from "node:path";
 import { setTimeout as sleep } from "node:timers/promises";
 import { CommandError, Exec } from "../../shared/exec.js";
+import { Files } from "../../shared/files.js";
 
 type TiltBuild = {
     error: null | string;
@@ -17,10 +17,31 @@ type TiltResource = {
     name: string;
     paths: string[];
     pending: boolean;
-    runtime: string;
+    runtime: TiltRuntime;
 };
 
+type TiltRuntime =
+    | "error"
+    | "none"
+    | "not_applicable"
+    | "ok"
+    | "pending"
+    | "unknown";
+
 type TiltActivity = "building" | "queued" | "starting";
+
+type TiltState =
+    | "build failed"
+    | "needs trigger"
+    | "runtime error"
+    | TiltActivity;
+
+type TiltProgressOptions = {
+    noticeBy?: Date;
+    now: Date;
+    resources: TiltResource[];
+    since: Date;
+};
 
 type TiltProgress = {
     activity: Array<[TiltActivity, TiltResource]>;
@@ -65,7 +86,7 @@ type TiltObject = {
         disableStatus?: { state?: string };
         lastEventTime?: string;
         pendingBuildSince?: null | string;
-        runtimeStatus?: string;
+        runtimeStatus?: TiltRuntime;
         triggerMode?: number;
     };
 };
@@ -105,7 +126,7 @@ class Tilt {
             : describeGroups(progress.activity);
     }
 
-    static failure(resource: TiltResource): string {
+    static describeFailure(resource: TiltResource): string {
         const error = resource.lastBuild?.error;
         if (error == null) {
             return `${resource.name} rebuilt, then failed at runtime`;
@@ -157,14 +178,16 @@ class Tilt {
             });
     }
 
-    static progress(
-        resources: TiltResource[],
-        since: Date,
-        now: Date,
-        noticeBy = new Date(since.getTime() + NOTICE_MS)
-    ): TiltProgress {
+    static progress({
+        noticeBy,
+        now,
+        resources,
+        since,
+    }: TiltProgressOptions): TiltProgress {
+        const noticeDeadline =
+            noticeBy ?? new Date(since.getTime() + NOTICE_MS);
         const activity = resources.flatMap((resource) => {
-            const current = activityOf(resource, since, now);
+            const current = activityOf({ now, resource, since });
             return current == null
                 ? []
                 : [[current, resource] as [TiltActivity, TiltResource]];
@@ -187,7 +210,7 @@ class Tilt {
             rebuilt,
             settled:
                 isEmpty(activity) &&
-                (noticed || !isEmpty(rebuilt) || now >= noticeBy),
+                (noticed || !isEmpty(rebuilt) || now >= noticeDeadline),
         };
     }
 
@@ -226,12 +249,12 @@ class Tilt {
             }
             const watching = Tilt.watching(resources, options.checkouts);
             const now = clock.now();
-            const progress = Tilt.progress(
-                watching,
-                options.since,
+            const progress = Tilt.progress({
+                noticeBy,
                 now,
-                noticeBy
-            );
+                resources: watching,
+                since: options.since,
+            });
             if (isEmpty(watching)) {
                 return { kind: "settled", progress, resources };
             }
@@ -255,41 +278,39 @@ class Tilt {
             (resource) =>
                 !resource.disabled &&
                 resource.paths.some((watched) =>
-                    checkouts.some((checkout) => isInside(watched, checkout))
+                    checkouts.some((checkout) =>
+                        Files.isInside(checkout, watched)
+                    )
                 )
         );
     }
 }
 
-function activityOf(
-    resource: TiltResource,
-    since: Date,
-    now: Date
-): null | TiltActivity {
-    if (resource.building) {
-        return "building";
+function activityOf({
+    now,
+    resource,
+    since,
+}: {
+    now: Date;
+    resource: TiltResource;
+    since: Date;
+}): null | TiltActivity {
+    const state = stateOf(resource);
+    if (state === "building" || state === "queued") {
+        return state;
     }
     if (!resource.auto) {
         return null;
     }
-    if (resource.pending) {
-        return "queued";
-    }
-    const { lastBuild, lastEventTime } = resource;
+    const change = unbuiltChange(resource);
     if (
-        lastEventTime != null &&
-        lastEventTime >= since &&
-        (lastBuild == null || lastBuild.startTime < lastEventTime) &&
-        now.getTime() - lastEventTime.getTime() < NOTICE_MS
+        change != null &&
+        change >= since &&
+        now.getTime() - change.getTime() < NOTICE_MS
     ) {
         return "queued";
     }
-    const build = buildSince(resource, since);
-    if (
-        build != null &&
-        build.error == null &&
-        resource.runtime === "pending"
-    ) {
+    if (state === "starting" && buildSince(resource, since) != null) {
         return "starting";
     }
     return null;
@@ -301,9 +322,9 @@ function buildSince(resource: TiltResource, since: Date): null | TiltBuild {
 }
 
 function describeGroups(
-    states: ReadonlyArray<readonly [string, TiltResource]>
+    states: ReadonlyArray<readonly [TiltState, TiltResource]>
 ): string {
-    const groups = new Map<string, string[]>();
+    const groups = new Map<TiltState, string[]>();
     for (const [state, resource] of states) {
         groups.set(state, [...(groups.get(state) ?? []), resource.name]);
     }
@@ -312,39 +333,34 @@ function describeGroups(
         .join("; ");
 }
 
-function isInside(file: string, dir: string): boolean {
-    const relative = path.relative(dir, file);
-    return (
-        relative === "" ||
-        (relative.split(path.sep)[0] !== ".." && !path.isAbsolute(relative))
-    );
-}
-
-function stateOf(resource: TiltResource): null | string {
-    const { lastBuild, lastEventTime } = resource;
+function stateOf(resource: TiltResource): null | TiltState {
     if (resource.building) {
         return "building";
     }
     if (resource.auto && resource.pending) {
         return "queued";
     }
-    if (lastBuild?.error != null) {
+    if (resource.lastBuild?.error != null) {
         return "build failed";
     }
     if (resource.runtime === "error") {
         return "runtime error";
     }
-    if (
-        !resource.auto &&
-        lastEventTime != null &&
-        (lastBuild == null || lastBuild.startTime < lastEventTime)
-    ) {
+    if (!resource.auto && unbuiltChange(resource) != null) {
         return "needs trigger";
     }
     if (resource.runtime === "pending") {
         return "starting";
     }
     return null;
+}
+
+function unbuiltChange(resource: TiltResource): Date | null {
+    const { lastBuild, lastEventTime } = resource;
+    return lastEventTime != null &&
+        (lastBuild == null || lastBuild.startTime < lastEventTime)
+        ? lastEventTime
+        : null;
 }
 
 export type { TiltProgress, TiltResource, TiltWait };

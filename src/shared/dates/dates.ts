@@ -159,6 +159,23 @@ class Dates {
         ]);
     }
 
+    static durationMs(
+        input: string,
+        timeZone: string,
+        now = new Date()
+    ): number {
+        const ms =
+            Dates.addDuration(
+                now,
+                Dates.parseDuration(input),
+                timeZone
+            ).getTime() - now.getTime();
+        if (ms <= 0) {
+            throw new DateInputError(`${input} isn't a duration in the future`);
+        }
+        return ms;
+    }
+
     static format(date: Date, field: DateField, options: DateOptions): string {
         switch (field) {
             case "epoch": {

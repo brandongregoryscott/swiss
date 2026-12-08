@@ -42,6 +42,21 @@ describe("Files", () => {
         expect(result).toEqual(["/elsewhere", "/"]);
     });
 
+    it("says whether a path is inside a directory", () => {
+        const testCases: Array<[string, boolean]> = [
+            ["/repo", true],
+            ["/repo/apps/web", true],
+            ["/repo/..notes", true],
+            ["/repo-2/apps", false],
+            ["/", false],
+            ["/elsewhere", false],
+        ];
+
+        for (const [file, expected] of testCases) {
+            expect(Files.isInside("/repo", file), file).toBe(expected);
+        }
+    });
+
     it("says whether a file exists", async () => {
         expect(await Files.exists(path.join(dir, "README.md"))).toBe(true);
         expect(await Files.exists(path.join(dir, "missing"))).toBe(false);

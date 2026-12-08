@@ -124,7 +124,11 @@ describe("Tilt.progress", () => {
     it("is busy while a resource builds", () => {
         const building = resource({ building: true, lastEventTime: at(1) });
 
-        const result = Tilt.progress([building], SINCE, at(30));
+        const result = Tilt.progress({
+            now: at(30),
+            resources: [building],
+            since: SINCE,
+        });
 
         expect(result).toMatchObject({
             activity: [["building", building]],
@@ -135,7 +139,11 @@ describe("Tilt.progress", () => {
     it("counts a change Tilt has noticed but not queued yet as queued", () => {
         const noticed = resource({ lastEventTime: at(1) });
 
-        const result = Tilt.progress([noticed], SINCE, at(2));
+        const result = Tilt.progress({
+            now: at(2),
+            resources: [noticed],
+            since: SINCE,
+        });
 
         expect(result).toMatchObject({
             activity: [["queued", noticed]],
@@ -149,7 +157,11 @@ describe("Tilt.progress", () => {
             lastEventTime: at(1),
         });
 
-        const result = Tilt.progress([rebuilt], SINCE, at(30));
+        const result = Tilt.progress({
+            now: at(30),
+            resources: [rebuilt],
+            since: SINCE,
+        });
 
         expect(result).toEqual({
             activity: [],
@@ -166,7 +178,11 @@ describe("Tilt.progress", () => {
             runtime: "pending",
         });
 
-        const result = Tilt.progress([starting], SINCE, at(30));
+        const result = Tilt.progress({
+            now: at(30),
+            resources: [starting],
+            since: SINCE,
+        });
 
         expect(result).toMatchObject({
             activity: [["starting", starting]],
@@ -180,7 +196,11 @@ describe("Tilt.progress", () => {
             lastEventTime: at(1),
         });
 
-        const result = Tilt.progress([broken], SINCE, at(30));
+        const result = Tilt.progress({
+            now: at(30),
+            resources: [broken],
+            since: SINCE,
+        });
 
         expect(result).toMatchObject({ failed: [broken], settled: true });
     });
@@ -190,7 +210,11 @@ describe("Tilt.progress", () => {
             lastBuild: { error: "exit 1", startTime: at(-60) },
         });
 
-        const result = Tilt.progress([broken], SINCE, at(30));
+        const result = Tilt.progress({
+            now: at(30),
+            resources: [broken],
+            since: SINCE,
+        });
 
         expect(result).toMatchObject({ failed: [], rebuilt: [] });
     });
@@ -198,8 +222,16 @@ describe("Tilt.progress", () => {
     it("gives Tilt a moment to notice a change before settling without one", () => {
         const idle = resource({});
 
-        const early = Tilt.progress([idle], SINCE, at(1));
-        const late = Tilt.progress([idle], SINCE, at(10));
+        const early = Tilt.progress({
+            now: at(1),
+            resources: [idle],
+            since: SINCE,
+        });
+        const late = Tilt.progress({
+            now: at(10),
+            resources: [idle],
+            since: SINCE,
+        });
 
         expect(early.settled).toBe(false);
         expect(late.settled).toBe(true);
@@ -212,7 +244,11 @@ describe("Tilt.progress", () => {
             pending: true,
         });
 
-        const result = Tilt.progress([manual], SINCE, at(2));
+        const result = Tilt.progress({
+            now: at(2),
+            resources: [manual],
+            since: SINCE,
+        });
 
         expect(result).toMatchObject({ activity: [], settled: true });
     });

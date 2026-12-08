@@ -41,6 +41,14 @@ class Files {
         return stats?.isDirectory() === true;
     }
 
+    static isInside(dir: string, file: string): boolean {
+        const relative = path.relative(dir, file);
+        return (
+            relative === "" ||
+            (relative.split(path.sep)[0] !== ".." && !path.isAbsolute(relative))
+        );
+    }
+
     // Throws unless dir is an existing directory, saying why.
     static async requireDirectory(dir: string): Promise<void> {
         const stats = await stat(dir).catch((error: unknown) => {

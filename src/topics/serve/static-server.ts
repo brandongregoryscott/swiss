@@ -7,6 +7,7 @@ import { createServer } from "node:http";
 import { networkInterfaces } from "node:os";
 import path from "node:path";
 import { performance } from "node:perf_hooks";
+import { Files } from "../../shared/files.js";
 
 type ServeOptions = {
     // Allow requests from any origin.
@@ -185,10 +186,7 @@ class StaticServer {
             return null;
         }
         const file = path.join(root, ...segments);
-        const relative = path.relative(root, file);
-        return relative.startsWith("..") || path.isAbsolute(relative)
-            ? null
-            : file;
+        return Files.isInside(root, file) ? file : null;
     }
 
     // The URLs the server can be reached at. Servers on every interface get one per network
@@ -445,11 +443,11 @@ async function contained(
     if (real == null) {
         return null;
     }
-    const relative = path.relative(realRoot, real);
-    const segments = relative === "" ? [] : relative.split(path.sep);
-    if (segments[0] === ".." || path.isAbsolute(relative)) {
+    if (!Files.isInside(realRoot, real)) {
         return null;
     }
+    const relative = path.relative(realRoot, real);
+    const segments = relative === "" ? [] : relative.split(path.sep);
     if (!dotfiles && segments.some((segment) => segment.startsWith("."))) {
         return null;
     }

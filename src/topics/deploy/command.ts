@@ -4,7 +4,6 @@ import type { DeployRepo } from "../../shared/config/deploy-config.js";
 import type { TiltWait } from "./tilt.js";
 import { SwissCommand } from "../../shared/command.js";
 import { Dates } from "../../shared/dates/dates.js";
-import { UserError } from "../../shared/errors.js";
 import { Tilt } from "./tilt.js";
 
 type WaitFlags = {
@@ -69,19 +68,10 @@ abstract class DeployCommand extends SwissCommand {
         if (!flags.wait) {
             return null;
         }
-        const now = new Date();
-        const ms =
-            Dates.addDuration(
-                now,
-                Dates.parseDuration(flags.timeout),
-                Dates.timeZone()
-            ).getTime() - now.getTime();
-        if (ms <= 0) {
-            throw new UserError(
-                `--timeout must be a duration in the future, like 90s or 15m, got ${flags.timeout}`
-            );
-        }
-        return { ms, text: flags.timeout };
+        return {
+            ms: Dates.durationMs(flags.timeout, Dates.timeZone()),
+            text: flags.timeout,
+        };
     }
 
     #report(repos: DeployRepo[], result: TiltWait, limit: WaitLimit): void {
@@ -113,7 +103,7 @@ abstract class DeployCommand extends SwissCommand {
         for (const resource of progress.failed) {
             this.failed = true;
             this.log(
-                `${this.style("red", "Not live:")} ${Tilt.failure(resource)}`
+                `${this.style("red", "Not live:")} ${Tilt.describeFailure(resource)}`
             );
         }
         if (result.kind === "timed out") {
