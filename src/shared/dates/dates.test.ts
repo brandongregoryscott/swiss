@@ -289,5 +289,23 @@ describe("Dates", () => {
                 ).toISOString()
             ).toBe("2026-03-08T16:00:00.000Z");
         });
+
+        it("measures a duration in milliseconds from now", () => {
+            const before = new Date("2026-03-07T17:00:00Z");
+
+            expect(Dates.durationMs("90s", "UTC", before)).toBe(90_000);
+            expect(Dates.durationMs("1d", "America/New_York", before)).toBe(
+                23 * 60 * 60 * 1000
+            );
+        });
+
+        it("rejects durations that aren't in the future", () => {
+            expect(() => Dates.durationMs("0s", "UTC")).toThrow(
+                "0s isn't a duration in the future"
+            );
+            expect(() => Dates.durationMs("-5m", "UTC")).toThrow(
+                DateInputError
+            );
+        });
     });
 });

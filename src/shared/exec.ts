@@ -19,6 +19,7 @@ type RunOptions = {
     raw?: boolean;
     // Return stderr instead of stdout, for tools that report there, like ffmpeg's filters.
     stderr?: boolean;
+    timeoutMs?: number;
 };
 
 type InteractiveOptions = { cwd?: string };
@@ -61,6 +62,7 @@ class Exec {
                 cwd: options.cwd,
                 env: { ...process.env, ...options.env },
                 maxBuffer: 64 * 1024 * 1024,
+                timeout: options.timeoutMs,
             });
             return pickOutput(result, options);
         } catch (error) {

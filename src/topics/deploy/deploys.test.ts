@@ -6,6 +6,8 @@ import {
     readFileSync,
     realpathSync,
     rmSync,
+    statSync,
+    utimesSync,
     writeFileSync,
 } from "node:fs";
 import { tmpdir } from "node:os";
@@ -106,6 +108,28 @@ describe("Deploys.deployWorktree", () => {
         await Deploys.deployWorktree(dataDir, { repo, worktree });
 
         expect(readFile(repo.checkout, ".env")).toBe("SECRET=1\n");
+    });
+
+    it("leaves a copy file that hasn't changed alone, so a dev environment watching it doesn't rebuild", async () => {
+        const worktree = addWorktree("feature");
+        await Deploys.deployWorktree(dataDir, { repo, worktree });
+        const copied = path.join(repo.checkout, ".env");
+        const past = new Date("2020-01-01T00:00:00Z");
+        utimesSync(copied, past, past);
+
+        await Deploys.deployWorktree(dataDir, { repo, worktree });
+
+        expect(statSync(copied).mtime).toEqual(past);
+    });
+
+    it("copies a copy file again once it changes in the main clone", async () => {
+        const worktree = addWorktree("feature");
+        await Deploys.deployWorktree(dataDir, { repo, worktree });
+        writeFileSync(path.join(repo.path, ".env"), "SECRET=2\n");
+
+        await Deploys.deployWorktree(dataDir, { repo, worktree });
+
+        expect(readFile(repo.checkout, ".env")).toBe("SECRET=2\n");
     });
 
     it("creates the checkout as a locked worktree, so removing worktrees leaves it alone", async () => {

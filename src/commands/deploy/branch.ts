@@ -1,9 +1,13 @@
 import { Args, Flags } from "@oclif/core";
-import { SwissCommand } from "../../shared/command.js";
 import { DeployConfigSection } from "../../shared/config/deploy-config.js";
+import {
+    DeployCommand,
+    WAIT_FLAGS,
+    WAIT_HELP,
+} from "../../topics/deploy/command.js";
 import { DeployError, Deploys } from "../../topics/deploy/deploys.js";
 
-export default class DeployBranch extends SwissCommand {
+export default class DeployBranch extends DeployCommand {
     static override args = {
         branch: Args.string({
             description: "The branch to deploy",
@@ -14,6 +18,8 @@ export default class DeployBranch extends SwissCommand {
     static override description = `Deploy a branch to a repo's deploy checkout.
 
 The main clone's local branch is deployed, or origin's when there's no local one. --pull fetches origin first and deploys its branch even when there's a local one. Fetching never moves the main clone's own branches.
+
+${WAIT_HELP}
 
 ${DeployConfigSection.HELP}`;
 
@@ -27,6 +33,7 @@ ${DeployConfigSection.HELP}`;
     ];
 
     static override flags = {
+        ...WAIT_FLAGS,
         pull: Flags.boolean({
             description: "Fetch origin and deploy its branch",
         }),
@@ -39,6 +46,7 @@ ${DeployConfigSection.HELP}`;
 
     async run(): Promise<void> {
         const { args, flags } = await this.parse(DeployBranch);
+        const limit = this.waitLimit(flags);
         const config = await DeployConfigSection.load(this.config.configDir);
         const names = config.repos.map((repo) => repo.name).join(", ");
 
@@ -63,11 +71,13 @@ ${DeployConfigSection.HELP}`;
             args.branch,
             flags.pull
         );
+        const since = new Date();
         const deploy = await Deploys.deployBranch(
             this.config.dataDir,
             repo,
             source
         );
         this.log(await Deploys.summary(repo, deploy));
+        await this.waitForTilt([repo], since, limit);
     }
 }

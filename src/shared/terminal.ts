@@ -7,6 +7,7 @@ import type {
     MultiSelectOptions,
     PasswordOptions,
     SelectOptions,
+    SpinnerOptions,
     SpinnerResult,
     TextOptions,
 } from "@clack/prompts";
@@ -37,7 +38,7 @@ type Prompts = {
     outro(message: string): void;
     password(options: PasswordOptions): Answer<string>;
     select<Value>(options: SelectOptions<Value>): Answer<Value>;
-    spinner(): Spinner;
+    spinner(style?: SpinnerStyle): Spinner;
     text(options: TextOptions): Answer<string>;
 };
 
@@ -53,6 +54,8 @@ type Spinner = Pick<
     SpinnerResult,
     "clear" | "error" | "message" | "start" | "stop"
 >;
+
+type SpinnerStyle = Pick<SpinnerOptions, "indicator">;
 
 type TerminalOptions = {
     // Whether someone can answer prompts: stdin and the stream prompts draw on are terminals.
@@ -184,8 +187,8 @@ class Terminal {
     }
 
     // A spinner that shows while someone's watching, and does nothing otherwise.
-    spinner(): Spinner {
-        return this.interactive ? this.prompts.spinner() : SILENT_SPINNER;
+    spinner(style?: SpinnerStyle): Spinner {
+        return this.interactive ? this.prompts.spinner(style) : SILENT_SPINNER;
     }
 }
 
@@ -221,10 +224,10 @@ function clackPrompts(output: Writable): Prompts {
         outro: (message) => clack.outro(message, { output }),
         password: (options) => clack.password({ output, ...options }),
         select: (options) => clack.select({ output, ...options }),
-        spinner: () => clack.spinner({ output }),
+        spinner: (style) => clack.spinner({ output, ...style }),
         text: (options) => clack.text({ output, ...options }),
     };
 }
 
-export type { PromptLog, Prompts, Spinner };
+export type { PromptLog, Prompts, Spinner, SpinnerStyle };
 export { Cancelled, Consent, Terminal };
