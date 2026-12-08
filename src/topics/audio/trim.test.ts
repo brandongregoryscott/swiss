@@ -1,4 +1,5 @@
 import type * as Fs from "node:fs/promises";
+import { sortBy } from "lodash-es";
 import { execFileSync } from "node:child_process";
 import {
     mkdtemp,
@@ -106,7 +107,7 @@ describe.skipIf(!hasFfmpeg)("trimming samples with ffmpeg", () => {
             codec: "pcm_s24le",
         });
         expect(await readFile(file)).toEqual(before);
-        expect((await readdir(directory)).sort()).toEqual([
+        expect(sortBy(await readdir(directory))).toEqual([
             "sample-trimmed.wav",
             "sample.wav",
         ]);

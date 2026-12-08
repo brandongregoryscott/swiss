@@ -1,3 +1,4 @@
+import { first } from "lodash-es";
 import { spawn } from "node:child_process";
 import { homedir } from "node:os";
 import { describe, expect, it } from "vitest";
@@ -131,7 +132,10 @@ describe("Ports", () => {
 
         it("keeps the end of long directories", () => {
             const [, row] = Ports.tableRows([
-                { ...listeners[0]!, cwd: `/very/long/${"x".repeat(40)}/app` },
+                {
+                    ...first(listeners)!,
+                    cwd: `/very/long/${"x".repeat(40)}/app`,
+                },
             ]);
 
             expect(row![3]).toBe(`…${"x".repeat(35)}/app`);

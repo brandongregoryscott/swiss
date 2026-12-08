@@ -15,7 +15,7 @@ const STATUS_STYLES: Record<SetResult["status"], Style> = {
     updated: "yellow",
 };
 
-export default class EnvSet extends SwissCommand {
+class EnvSet extends SwissCommand {
     static override description = `Set variables in one or more env files.
 
 Each variable is changed where it already is, keeping its comments and the rest of the file as they are, or added at the end of the file. Values are quoted when they need to be.
@@ -134,3 +134,5 @@ Without --file you pick the files from the ones under the git repo's root (or --
         return values;
     }
 }
+
+export default EnvSet;

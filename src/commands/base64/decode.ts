@@ -3,7 +3,7 @@ import { SwissCommand } from "../../shared/command.js";
 import { Input } from "../../shared/input.js";
 import { Base64 } from "../../topics/base64/base64.js";
 
-export default class Base64Decode extends SwissCommand {
+class Base64Decode extends SwissCommand {
     static override args = {
         input: Args.string({
             description:
@@ -66,3 +66,5 @@ Decoded data that isn't text, like an image, is only written when stdout is redi
         }
     }
 }
+
+export default Base64Decode;

@@ -1,4 +1,4 @@
-import { uniq } from "lodash-es";
+import { isEmpty, uniq } from "lodash-es";
 import type { CommitSummary, GitHubRepo } from "../../shared/git/github.js";
 import { CommandError } from "../../shared/exec.js";
 import { GitHub } from "../../shared/git/github.js";
@@ -46,7 +46,7 @@ class Changelog {
         commits: CommitSummary[],
         compareUrl: string
     ): string {
-        if (commits.length === 0) {
+        if (isEmpty(commits)) {
             return `_No commits between these versions._ ([compare](${compareUrl}))`;
         }
         const repoUrl = GitHub.webUrl(repo);

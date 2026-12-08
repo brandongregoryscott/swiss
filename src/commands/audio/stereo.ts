@@ -9,7 +9,7 @@ import {
     AudioCommand,
 } from "../../topics/audio/command.js";
 
-export default class AudioStereo extends AudioCommand {
+class AudioStereo extends AudioCommand {
     static override description = `Make mono audio stereo, by copying it onto both sides.
 
 song.wav becomes song-stereo.wav, in the same format and at the same quality. Each side is the source exactly, so it's no quieter than the original.
@@ -96,3 +96,5 @@ function describe(source: Exclude<StereoSource, { kind: "stereo" }>): string {
         }
     }
 }
+
+export default AudioStereo;

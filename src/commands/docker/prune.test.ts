@@ -1,4 +1,5 @@
 import { Config } from "@oclif/core";
+import { first } from "lodash-es";
 import path from "node:path";
 import { afterEach, describe, expect, it, vi } from "vitest";
 import { Exec } from "../../shared/exec.js";
@@ -43,7 +44,7 @@ describe("Docker cleanup", () => {
         async (answer) => {
             const { prompts, prune, remove } = await command([], [answer]);
             await expect(prune.run()).rejects.toBeInstanceOf(Cancelled);
-            expect(prompts.shown[0]!.initialValue).toBe(false);
+            expect(first(prompts.shown)!.initialValue).toBe(false);
             expect(remove).not.toHaveBeenCalled();
         }
     );

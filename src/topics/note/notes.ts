@@ -1,6 +1,7 @@
 import { formatDistanceStrict } from "date-fns";
 import {
     compact,
+    first,
     isArray,
     isEmpty,
     isInteger,
@@ -22,8 +23,6 @@ type Note = {
 
 type NoteOption = { hint: string; label: string; value: Note };
 
-class NoteError extends UserError {}
-
 class Notes {
     static readonly DISPLAY_PATH =
         "~/.local/share/swiss/notes.json (or $XDG_DATA_HOME/swiss/notes.json)";
@@ -35,14 +34,14 @@ class Notes {
         text: string,
         label?: string
     ): Promise<Note> {
-        if (text.trim() === "") {
+        if (isEmpty(text.trim())) {
             throw new NoteError("The note is empty");
         }
         const notes = await Notes.load(dataDir);
         const note: Note = {
             createdAt: new Date().toISOString(),
             id: (maxBy(notes, "id")?.id ?? 0) + 1,
-            ...(label == null || label.trim() === ""
+            ...(label == null || isEmpty(label.trim())
                 ? {}
                 : { label: label.trim() }),
             text,
@@ -62,7 +61,7 @@ class Notes {
         const byId = /^\d+$/.test(trimmed)
             ? notes.find((note) => note.id === Number(trimmed))
             : undefined;
-        return byId ?? Notes.search(notes, query)[0];
+        return byId ?? first(Notes.search(notes, query));
     }
 
     static async load(dataDir: string): Promise<Note[]> {
@@ -138,7 +137,7 @@ class Notes {
 
     static preview(note: Note): string {
         const lines = note.text.trim().split(/\r?\n/);
-        return lines.length > 1 ? `${lines[0]} …` : lines[0]!;
+        return lines.length > 1 ? `${first(lines)} …` : first(lines)!;
     }
 
     static async remove(dataDir: string, ids: number[]): Promise<Note[]> {
@@ -162,6 +161,8 @@ class Notes {
         );
     }
 }
+
+class NoteError extends UserError {}
 
 async function save(dataDir: string, notes: Note[]): Promise<void> {
     await mkdir(dataDir, { recursive: true });

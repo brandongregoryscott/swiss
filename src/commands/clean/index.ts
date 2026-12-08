@@ -9,7 +9,7 @@ import { Files } from "../../shared/files.js";
 import { Text } from "../../shared/text.js";
 import { CLEAN_NAMES, Cleanup } from "../../topics/clean/clean.js";
 
-export default class Clean extends SwissCommand {
+class Clean extends SwissCommand {
     static override args = {
         dir: Args.string({
             default: ".",
@@ -124,3 +124,5 @@ In a git repo, a directory is only deleted when git ignores it, so a committed d
         );
     }
 }
+
+export default Clean;

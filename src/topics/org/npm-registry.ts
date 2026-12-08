@@ -1,11 +1,9 @@
-import { isArray, isPlainObject, isString } from "lodash-es";
+import { first, isArray, isEmpty, isPlainObject, isString } from "lodash-es";
 import semver from "semver";
 import type { GitHubRepo } from "../../shared/git/github.js";
 import { UserError } from "../../shared/errors.js";
 import { Exec } from "../../shared/exec.js";
 import { Git } from "../../shared/git/git.js";
-
-class NpmRegistryError extends UserError {}
 
 type Release = {
     directory: null | string;
@@ -34,8 +32,9 @@ class NpmRegistry {
             `${pkg}@${version}`,
             "--json",
         ]);
-        const parsed: unknown =
-            output.trim() === "" ? null : JSON.parse(output);
+        const parsed: unknown = isEmpty(output.trim())
+            ? null
+            : JSON.parse(output);
         if (!isPlainObject(parsed)) {
             return { directory: null, gitHead: null, repo: null };
         }
@@ -58,7 +57,7 @@ class NpmRegistry {
             ["view", `${pkg}@${spec}`, "version", "--json"],
             { okExitCodes: [1] }
         );
-        const parsed: unknown = output === "" ? null : JSON.parse(output);
+        const parsed: unknown = isEmpty(output) ? null : JSON.parse(output);
         const failure = (parsed as NpmFailure | null)?.error?.summary;
         if (isString(failure)) {
             throw new NpmRegistryError(
@@ -66,7 +65,7 @@ class NpmRegistry {
             );
         }
         const version: unknown = isArray(parsed)
-            ? semver.rsort(parsed.filter(isString))[0]
+            ? first(semver.rsort(parsed.filter(isString)))
             : parsed;
         if (!isString(version)) {
             throw new NpmRegistryError(
@@ -76,6 +75,8 @@ class NpmRegistry {
         return version;
     }
 }
+
+class NpmRegistryError extends UserError {}
 
 function repositoryFields(repository: unknown): RepositoryFields {
     if (isString(repository)) {

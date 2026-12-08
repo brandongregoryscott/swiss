@@ -1,4 +1,4 @@
-import { isEmpty, last } from "lodash-es";
+import { first, isEmpty, last } from "lodash-es";
 import path from "node:path";
 import type { ZshDocument } from "./syntax.js";
 
@@ -23,7 +23,7 @@ class Autocomplete {
         );
         if (isEmpty(existing)) {
             const lines = [...doc.lines];
-            if (!isEmpty(lines) && last(lines)!.trim() !== "") {
+            if (!isEmpty(lines) && !isEmpty(last(lines)!.trim())) {
                 lines.push("");
             }
             lines.push(wanted);
@@ -34,15 +34,19 @@ class Autocomplete {
             };
         }
 
-        const first = existing[0]!;
-        if (existing.length === 1 && doc.lines[first] === wanted) {
-            return { doc, line: first + 1, outcome: "unchanged" };
+        const firstIndex = first(existing)!;
+        if (existing.length === 1 && doc.lines[firstIndex] === wanted) {
+            return { doc, line: firstIndex + 1, outcome: "unchanged" };
         }
         const lines = doc.lines.filter(
-            (_text, index) => index === first || !existing.includes(index)
+            (_text, index) => index === firstIndex || !existing.includes(index)
         );
-        lines[first] = wanted;
-        return { doc: { ...doc, lines }, line: first + 1, outcome: "updated" };
+        lines[firstIndex] = wanted;
+        return {
+            doc: { ...doc, lines },
+            line: firstIndex + 1,
+            outcome: "updated",
+        };
     }
 
     static zshSetupLine(cli: AutocompleteBin): string {

@@ -129,7 +129,7 @@ function parseRepo(
         !copy.every(
             (file) =>
                 isString(file) &&
-                file.trim() !== "" &&
+                !isEmpty(file.trim()) &&
                 !path.isAbsolute(file) &&
                 !file.split(/[\\/]/).includes("..")
         )

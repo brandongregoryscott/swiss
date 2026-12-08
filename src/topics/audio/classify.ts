@@ -1,4 +1,5 @@
 import type { Key } from "node:readline";
+import { first, isEmpty } from "lodash-es";
 import {
     link,
     lstat,
@@ -11,6 +12,10 @@ import {
 import path from "node:path";
 import { nullIfMissing, UserError } from "../../shared/errors.js";
 
+type Sample = { category: null | string; duration: number; file: string };
+type Rename = { from: string; to: string };
+
+type ClassifyAction = "autoplay" | "cancel" | "move" | "play" | "review";
 const CATEGORIES = ["one-shot", "texture", "noise", "phrase", "fx"];
 const AUDIO_EXTENSIONS = new Set([
     ".aac",
@@ -26,46 +31,6 @@ const AUDIO_EXTENSIONS = new Set([
     ".wave",
     ".wma",
 ]);
-
-type Sample = { category: null | string; duration: number; file: string };
-type Rename = { from: string; to: string };
-type ClassifyAction = "autoplay" | "cancel" | "move" | "play" | "review";
-
-function categoriesFrom(text: string): string[] {
-    const categories = text.split(",").map((category) => category.trim());
-    if (
-        categories.some(
-            (category) => !/^[\p{L}\p{N}][\p{L}\p{N} _-]*$/u.test(category)
-        )
-    ) {
-        throw new UserError(
-            "Categories must be comma-separated names using letters, numbers, spaces, underscores or hyphens"
-        );
-    }
-    if (
-        new Set(categories.map((category) => category.toLowerCase())).size !==
-        categories.length
-    ) {
-        throw new UserError("Give each category only once");
-    }
-    return categories;
-}
-
-// Only regular audio files directly in the directory; never follow symlinks or descend into it.
-async function sampleFiles(directory: string): Promise<string[]> {
-    const entries = await readdir(directory, { withFileTypes: true });
-    return entries
-        .filter(
-            (entry) =>
-                entry.isFile() &&
-                AUDIO_EXTENSIONS.has(path.extname(entry.name).toLowerCase())
-        )
-        .map((entry) => path.join(directory, entry.name))
-        .sort((a, b) => {
-            const order = a.localeCompare(b, "en", { numeric: true });
-            return order === 0 ? a.localeCompare(b) : order;
-        });
-}
 
 class Classification {
     readonly categories: string[];
@@ -137,6 +102,43 @@ class Classification {
     }
 }
 
+function categoriesFrom(text: string): string[] {
+    const categories = text.split(",").map((category) => category.trim());
+    if (
+        categories.some(
+            (category) => !/^[\p{L}\p{N}][\p{L}\p{N} _-]*$/u.test(category)
+        )
+    ) {
+        throw new UserError(
+            "Categories must be comma-separated names using letters, numbers, spaces, underscores or hyphens"
+        );
+    }
+    if (
+        new Set(categories.map((category) => category.toLowerCase())).size !==
+        categories.length
+    ) {
+        throw new UserError("Give each category only once");
+    }
+    return categories;
+}
+
+// Only regular audio files directly in the directory; never follow symlinks or descend into it.
+async function sampleFiles(directory: string): Promise<string[]> {
+    const entries = await readdir(directory, { withFileTypes: true });
+    // eslint-disable-next-line collation/prefer-lodash
+    return entries
+        .filter(
+            (entry) =>
+                entry.isFile() &&
+                AUDIO_EXTENSIONS.has(path.extname(entry.name).toLowerCase())
+        )
+        .map((entry) => path.join(directory, entry.name))
+        .sort((a, b) => {
+            const order = a.localeCompare(b, "en", { numeric: true });
+            return order === 0 ? a.localeCompare(b) : order;
+        });
+}
+
 // Keep unclassified files and unrelated directory entries reserved, including on filesystems
 // that ignore case. All assigned files can exchange names, so reassigning a category is safe.
 function renamePlan(samples: Sample[], entries: string[]): Rename[] {
@@ -171,12 +173,12 @@ function renamePlan(samples: Sample[], entries: string[]): Rename[] {
 // Hard links give every rename an exclusive destination (rename itself would overwrite).
 // Keep recovery copies until the entire batch succeeds, including when exchanging names.
 async function applyRenames(plan: Rename[]): Promise<void> {
-    if (plan.length === 0) {
+    if (isEmpty(plan)) {
         return;
     }
     const sources = new Set(plan.map((item) => item.from));
     const targets = new Set(plan.map((item) => item.to.toLowerCase()));
-    const directory = path.dirname(plan[0]!.from);
+    const directory = path.dirname(first(plan)!.from);
     if (
         sources.size !== plan.length ||
         targets.size !== plan.length ||

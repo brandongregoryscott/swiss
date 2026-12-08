@@ -1,3 +1,4 @@
+import { isEmpty, range } from "lodash-es";
 import { UserError } from "../../shared/errors.js";
 
 type Forward = {
@@ -35,9 +36,9 @@ class SshForward {
     static parsePorts(specs: string[]): Forward[] {
         const forwards = specs
             .flatMap((spec) => spec.split(","))
-            .filter((spec) => spec !== "")
+            .filter((spec) => !isEmpty(spec))
             .flatMap((spec) => parseSpec(spec));
-        if (forwards.length === 0) {
+        if (isEmpty(forwards)) {
             throw new UserError("Give at least one port, like 3000");
         }
         const seen = new Set<number>();
@@ -52,16 +53,16 @@ class SshForward {
 }
 
 function parseSpec(spec: string): Forward[] {
-    const range = /^(\d+)-(\d+)$/.exec(spec);
-    if (range != null) {
-        const first = toPort(range[1]!, spec);
-        const last = toPort(range[2]!, spec);
+    const rangeMatch = /^(\d+)-(\d+)$/.exec(spec);
+    if (rangeMatch != null) {
+        const first = toPort(rangeMatch[1]!, spec);
+        const last = toPort(rangeMatch[2]!, spec);
         if (last < first) {
             throw new UserError(
                 `${spec} isn't a port range; the first port has to come first`
             );
         }
-        return Array.from({ length: last - first + 1 }, (_, index) => ({
+        return range(last - first + 1).map((index) => ({
             here: first + index,
             there: first + index,
         }));

@@ -68,9 +68,6 @@ type PullRequestOptions = {
     title: string;
 };
 
-// Commits looked up per GraphQL request, well under GitHub's node limit.
-const COMMIT_LOOKUP_BATCH = 100;
-
 type GhCommitLookup = {
     data: {
         repository: null | Record<
@@ -79,6 +76,9 @@ type GhCommitLookup = {
         >;
     };
 };
+
+// Commits looked up per GraphQL request, well under GitHub's node limit.
+const COMMIT_LOOKUP_BATCH = 100;
 
 class GitHub {
     static readonly REPO_LIST_LIMIT = 1000;

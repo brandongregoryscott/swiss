@@ -15,6 +15,18 @@ import type { Writable } from "node:stream";
 import * as clack from "@clack/prompts";
 import { UserError } from "./errors.js";
 
+type TerminalOptions = {
+    // Whether someone can answer prompts: stdin and the stream prompts draw on are terminals.
+    interactive: boolean;
+    prompts: Prompts;
+    // How wide the stream prompts draw on is, for fitting hints in a picker.
+    promptWidth?: number;
+    // Whether stdout, where results go, is a terminal rather than a pipe or a file.
+    stdoutIsTerminal: boolean;
+    // How wide stdout is, when it's a terminal.
+    width?: number;
+};
+
 type Answer<T> = Promise<symbol | T>;
 
 // The prompts and messages a command can show, already drawing where the terminal puts them.
@@ -57,56 +69,17 @@ type Spinner = Pick<
 
 type SpinnerStyle = Pick<SpinnerOptions, "indicator">;
 
-type TerminalOptions = {
-    // Whether someone can answer prompts: stdin and the stream prompts draw on are terminals.
-    interactive: boolean;
-    prompts: Prompts;
-    // How wide the stream prompts draw on is, for fitting hints in a picker.
-    promptWidth?: number;
-    // Whether stdout, where results go, is a terminal rather than a pipe or a file.
-    stdoutIsTerminal: boolean;
-    // How wide stdout is, when it's a terminal.
-    width?: number;
-};
-
 type ConfirmOptionsDefault = {
     default?: boolean;
 };
 
-// Escape or Ctrl+C at a prompt, or "no" when asked to go ahead. SwissCommand ends the command with
-// its cancelled message and exit code 0, since choosing not to do something isn't a failure.
-class Cancelled extends Error {}
-
-// Asks before doing something that can't be undone, unless --yes was passed.
-class Consent {
-    readonly #terminal: Terminal;
-    readonly #yes: boolean;
-
-    constructor(terminal: Terminal, yes: boolean) {
-        this.#terminal = terminal;
-        this.#yes = yes;
-    }
-
-    // Returns when it's fine to go ahead, and cancels the command otherwise. The answer starts on
-    // no, unless yes is the usual answer, like restarting something that's stuck.
-    async confirm(
-        question: string,
-        options: ConfirmOptionsDefault = {}
-    ): Promise<void> {
-        if (this.#yes) {
-            return;
-        }
-        const answer = await this.#terminal.answer(
-            this.#terminal.prompts.confirm({
-                initialValue: options.default ?? false,
-                message: question,
-            })
-        );
-        if (!answer) {
-            throw new Cancelled();
-        }
-    }
-}
+const SILENT_SPINNER: Spinner = {
+    clear: () => {},
+    error: () => {},
+    message: () => {},
+    start: () => {},
+    stop: () => {},
+};
 
 // The person at the terminal, if there is one: whether they can answer prompts, the prompts
 // themselves, and what to say when they can't. Prompts draw on stderr, so a command's results can
@@ -192,13 +165,40 @@ class Terminal {
     }
 }
 
-const SILENT_SPINNER: Spinner = {
-    clear: () => {},
-    error: () => {},
-    message: () => {},
-    start: () => {},
-    stop: () => {},
-};
+// Asks before doing something that can't be undone, unless --yes was passed.
+class Consent {
+    readonly #terminal: Terminal;
+    readonly #yes: boolean;
+
+    constructor(terminal: Terminal, yes: boolean) {
+        this.#terminal = terminal;
+        this.#yes = yes;
+    }
+
+    // Returns when it's fine to go ahead, and cancels the command otherwise. The answer starts on
+    // no, unless yes is the usual answer, like restarting something that's stuck.
+    async confirm(
+        question: string,
+        options: ConfirmOptionsDefault = {}
+    ): Promise<void> {
+        if (this.#yes) {
+            return;
+        }
+        const answer = await this.#terminal.answer(
+            this.#terminal.prompts.confirm({
+                initialValue: options.default ?? false,
+                message: question,
+            })
+        );
+        if (!answer) {
+            throw new Cancelled();
+        }
+    }
+}
+
+// Escape or Ctrl+C at a prompt, or "no" when asked to go ahead. SwissCommand ends the command with
+// its cancelled message and exit code 0, since choosing not to do something isn't a failure.
+class Cancelled extends Error {}
 
 // clack's prompts and messages, drawing on output.
 function clackPrompts(output: Writable): Prompts {

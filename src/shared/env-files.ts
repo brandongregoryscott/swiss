@@ -1,8 +1,7 @@
+import { isEmpty } from "lodash-es";
 import { readFile, writeFile } from "node:fs/promises";
 import { UserError } from "./errors.js";
 import { Text } from "./text.js";
-
-class EnvError extends UserError {}
 
 // A line of an env file. An entry whose value is quoted across several lines is one line here,
 // with raw holding all of them.
@@ -17,15 +16,15 @@ type EnvDocument = {
     trailingNewline: boolean;
 };
 
-const KEY_PATTERN = /^[A-Za-z_][\w.-]*$/;
-const ENTRY_PATTERN = /^(\s*(?:export\s+)?)([A-Za-z_][\w.-]*)(\s*=\s*)(.*)$/;
-const MASK = "••••••••";
-
 type Assignment = {
     key: string;
     // Null when only the key was given.
     value: null | string;
 };
+const KEY_PATTERN = /^[A-Za-z_][\w.-]*$/;
+const ENTRY_PATTERN = /^(\s*(?:export\s+)?)([A-Za-z_][\w.-]*)(\s*=\s*)(.*)$/;
+
+const MASK = "••••••••";
 
 class EnvFile {
     static entries(doc: EnvDocument): Map<string, string> {
@@ -42,7 +41,7 @@ class EnvFile {
 
     // Formats a value for display on one line, hiding it unless reveal is set.
     static formatValue(value: string, reveal: boolean): string {
-        if (value === "") {
+        if (isEmpty(value)) {
             return "(empty)";
         }
         if (!reveal) {
@@ -76,7 +75,7 @@ class EnvFile {
     // Quoted values can span several lines.
     static parse(text: string): EnvDocument {
         const eol = text.includes("\r\n") ? "\r\n" : "\n";
-        const trailingNewline = text === "" || text.endsWith("\n");
+        const trailingNewline = isEmpty(text) || text.endsWith("\n");
         const rawLines = text.split(/\r?\n/);
         if (trailingNewline) {
             rawLines.pop();
@@ -177,7 +176,9 @@ class EnvFile {
 
     static serialize(doc: EnvDocument): string {
         const text = doc.lines.map((line) => line.raw).join(doc.eol);
-        return doc.trailingNewline && text !== "" ? `${text}${doc.eol}` : text;
+        return doc.trailingNewline && !isEmpty(text)
+            ? `${text}${doc.eol}`
+            : text;
     }
 
     // Changes every entry for key in place, or adds one at the end when there isn't one.
@@ -226,6 +227,8 @@ class EnvFile {
         }
     }
 }
+
+class EnvError extends UserError {}
 
 // Index of the quote that closes the one at the start of text, or -1. Escaped double quotes
 // don't count, as with dotenv.

@@ -1,11 +1,7 @@
-import { compact, isNumber } from "lodash-es";
+import { compact, first, isNumber } from "lodash-es";
 import { execFile, spawn } from "node:child_process";
 import { promisify } from "node:util";
 import { UserError } from "./errors.js";
-
-const execFileAsync = promisify(execFile);
-
-class CommandError extends UserError {}
 
 // What a finished command wrote.
 type Output = { stderr?: string; stdout?: string };
@@ -23,6 +19,10 @@ type RunOptions = {
 };
 
 type InteractiveOptions = { cwd?: string };
+
+type PickOutputResult = { stderr?: string; stdout?: string };
+
+const execFileAsync = promisify(execFile);
 
 class Exec {
     static interactive(
@@ -78,7 +78,7 @@ class Exec {
     }
 }
 
-type PickOutputResult = { stderr?: string; stdout?: string };
+class CommandError extends UserError {}
 
 function pickOutput(result: PickOutputResult, options: RunOptions): string {
     const output =
@@ -99,7 +99,7 @@ function describeFailure(command: string, error: unknown): string {
     );
     return (
         lines.find((line) => /^(fatal|error):/.test(line)) ??
-        lines[0] ??
+        first(lines) ??
         (error as Error).message
     );
 }

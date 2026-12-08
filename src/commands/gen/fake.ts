@@ -3,7 +3,7 @@ import { isEmpty } from "lodash-es";
 import { GEN_FLAGS, GenCommand, SEED_FLAG } from "../../topics/gen/command.js";
 import { Fake } from "../../topics/gen/fake.js";
 
-export default class GenFake extends GenCommand {
+class GenFake extends GenCommand {
     static override args = {
         method: Args.string({
             description:
@@ -63,3 +63,5 @@ The methods are documented at https://fakerjs.dev/api/.`;
         await this.generate(() => Fake.call(args.method!, methodArgs), flags);
     }
 }
+
+export default GenFake;

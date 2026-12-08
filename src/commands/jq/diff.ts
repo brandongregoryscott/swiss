@@ -1,5 +1,5 @@
 import { Args } from "@oclif/core";
-import { isEmpty } from "lodash-es";
+import { first, isEmpty } from "lodash-es";
 import type { JsonChange } from "../../topics/jq/json-diff.js";
 import { SwissCommand } from "../../shared/command.js";
 import { Text } from "../../shared/text.js";
@@ -8,7 +8,7 @@ import { Jq, JqError } from "../../topics/jq/jq.js";
 import { JsonDiff } from "../../topics/jq/json-diff.js";
 import { JsonPaths, JsonPathsError } from "../../topics/jq/json-paths.js";
 
-export default class JqDiff extends SwissCommand {
+class JqDiff extends SwissCommand {
     static override args = {
         left: Args.string({
             description: "The JSON file to compare from",
@@ -98,5 +98,7 @@ async function readValue(file: string | undefined): Promise<unknown> {
         }
         throw error;
     }
-    return values.length === 1 ? values[0] : values;
+    return values.length === 1 ? first(values) : values;
 }
+
+export default JqDiff;

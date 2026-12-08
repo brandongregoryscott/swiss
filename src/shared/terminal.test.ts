@@ -1,3 +1,4 @@
+import { first } from "lodash-es";
 import { describe, expect, it } from "vitest";
 import { UserError } from "./errors.js";
 import { ScriptedPrompts } from "./scripted-prompts.js";
@@ -20,7 +21,7 @@ describe("Terminal", () => {
             await expect(consent.confirm("Delete them?")).rejects.toThrow(
                 Cancelled
             );
-            expect(prompts.shown[0]).toMatchObject({
+            expect(first(prompts.shown)).toMatchObject({
                 initialValue: false,
                 message: "Delete 2 directories?",
             });

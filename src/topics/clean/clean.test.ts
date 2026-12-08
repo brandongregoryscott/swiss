@@ -1,3 +1,4 @@
+import { first } from "lodash-es";
 import { execFileSync } from "node:child_process";
 import {
     chmodSync,
@@ -167,8 +168,8 @@ describe("Cleanup", () => {
                         Cleanup.remove(path.join(root, "out")),
                     ]);
 
-                    expect(outcomes[0]).toMatchObject({ status: "error" });
-                    expect(outcomes[0]).toHaveProperty(
+                    expect(first(outcomes)).toMatchObject({ status: "error" });
+                    expect(first(outcomes)).toHaveProperty(
                         "reason",
                         expect.stringMatching(/EACCES|EPERM/)
                     );

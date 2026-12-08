@@ -10,9 +10,6 @@ import { settle, UserError } from "../../shared/errors.js";
 import { Text } from "../../shared/text.js";
 import { Ffmpeg } from "./ffmpeg.js";
 
-// How many files to look at with ffprobe at once.
-const PROBE_LIMIT = 8;
-
 // What an audio command will do with one file.
 type Job = {
     // ffmpeg's arguments after its global ones.
@@ -24,6 +21,9 @@ type Job = {
 
 // A file an audio command leaves alone, and why.
 type Skip = { reason: string; status: "skipped" };
+
+// How many files to look at with ffprobe at once.
+const PROBE_LIMIT = 8;
 
 const AUDIO_FLAGS = {
     yes: Flags.boolean({

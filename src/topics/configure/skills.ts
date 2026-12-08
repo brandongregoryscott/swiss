@@ -1,3 +1,4 @@
+import { sortBy } from "lodash-es";
 import {
     lstat,
     mkdir,
@@ -38,10 +39,11 @@ class Skills {
         assetsDir: string = Skills.ASSETS
     ): Promise<LinkedSkill[]> {
         const entries = await readdir(assetsDir, { withFileTypes: true });
-        const names = entries
-            .filter((entry) => entry.isDirectory())
-            .map((entry) => entry.name)
-            .sort();
+        const names = sortBy(
+            entries
+                .filter((entry) => entry.isDirectory())
+                .map((entry) => entry.name)
+        );
         await mkdir(skillsDir, { recursive: true });
         const linked: LinkedSkill[] = [];
         for (const name of names) {

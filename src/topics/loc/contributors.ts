@@ -1,5 +1,6 @@
 import {
     countBy,
+    first,
     groupBy,
     maxBy,
     orderBy,
@@ -40,8 +41,6 @@ type LoginLookup = (
     shas: string[]
 ) => Promise<Map<string, string>>;
 
-class ContributorsError extends UserError {}
-
 const NOREPLY_EMAIL = /^(?:\d+\+)?([^@]+)@users\.noreply\.github\.com$/i;
 
 class Contributors {
@@ -59,7 +58,7 @@ class Contributors {
         return commits.map((commit) => ({
             added: commit.added,
             email: (commit.fields[1] ?? "").toLowerCase(),
-            name: commit.fields[0] ?? "",
+            name: first(commit.fields) ?? "",
             removed: commit.removed,
             sha: commit.sha,
         }));
@@ -150,6 +149,8 @@ class Contributors {
         );
     }
 }
+
+class ContributorsError extends UserError {}
 
 // One commit per email, the most recent, to look its author up on GitHub with.
 function sampleCommits(commits: AuthoredCommit[]): Map<string, string> {

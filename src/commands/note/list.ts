@@ -7,7 +7,7 @@ import {
 import { noteList } from "../../topics/note/list.js";
 import { Notes } from "../../topics/note/notes.js";
 
-export default class NoteList extends SwissCommand {
+class NoteList extends SwissCommand {
     static override aliases = ["note:ls"];
 
     static override args = {
@@ -41,3 +41,5 @@ ${listHelp("copy it to the clipboard")}
         );
     }
 }
+
+export default NoteList;

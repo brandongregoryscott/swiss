@@ -2,7 +2,7 @@ import { Flags } from "@oclif/core";
 import { SwissCommand } from "../../shared/command.js";
 import { GitSquash } from "../../topics/git/squash.js";
 
-export default class GitSquashCommand extends SwissCommand {
+class GitSquashCommand extends SwissCommand {
     static override description = `Squash a feature branch's commits into one commit.
 
 Defaults to origin/HEAD, then local main or master. --from picks another base, which must be an ancestor of HEAD. Requires a clean working tree, including staged, unstaged and untracked files, and refuses detached HEAD, main/master, the base branch and unfinished Git operations.
@@ -40,3 +40,5 @@ Run configure to install gcsquash as an alias for this command.`;
         });
     }
 }
+
+export default GitSquashCommand;

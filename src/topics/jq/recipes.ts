@@ -1,8 +1,6 @@
-import { compact, countBy, isEmpty, last } from "lodash-es";
+import { compact, countBy, first, isEmpty, last } from "lodash-es";
 import { UserError } from "../../shared/errors.js";
 import { JsonPaths } from "./json-paths.js";
-
-class JqRecipeError extends UserError {}
 
 type CsvOptions = {
     // Start with a row of the field names.
@@ -10,6 +8,8 @@ type CsvOptions = {
     // Separate values with tabs (@tsv) instead of commas (@csv).
     tsv?: boolean;
 };
+
+class JqRecipeError extends UserError {}
 
 // Builds the jq filters for the recipe commands. Each takes the path to an array, like .orders or
 // . for the whole input, and fields of its elements: dotted names like customer.name, or jq paths
@@ -50,7 +50,7 @@ class JqRecipes {
 
     static pluck(array: string, fields: string[]): string {
         if (fields.length === 1) {
-            return pipe(array, `map(${path(fields[0]!)})`);
+            return pipe(array, `map(${path(first(fields)!)})`);
         }
         // Fields that would get the same key, like a.name and b.name, are keyed by their whole path.
         const keys = fields.map(keyFor);

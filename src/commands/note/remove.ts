@@ -8,7 +8,7 @@ import {
 } from "../../shared/command.js";
 import { NoteError, Notes } from "../../topics/note/notes.js";
 
-export default class NoteRemove extends SwissCommand {
+class NoteRemove extends SwissCommand {
     static override aliases = ["note:rm"];
 
     static override cancelled = "Nothing removed";
@@ -75,3 +75,5 @@ ${REMOVE_HELP}`;
         });
     }
 }
+
+export default NoteRemove;

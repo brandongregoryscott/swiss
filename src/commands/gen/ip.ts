@@ -2,7 +2,7 @@ import { Flags } from "@oclif/core";
 import { GEN_FLAGS, GenCommand, SEED_FLAG } from "../../topics/gen/command.js";
 import { Generators } from "../../topics/gen/generators.js";
 
-export default class GenIp extends GenCommand {
+class GenIp extends GenCommand {
     static override description = `Generate IP addresses.
 
 They're random IPv4 addresses by default. --network picks from a well-known range, like private for 10.0.0.0/8, 172.16.0.0/12 and 192.168.0.0/16, and --cidr from a block of your own.`;
@@ -45,3 +45,5 @@ They're random IPv4 addresses by default. --network picks from a well-known rang
         await this.generate(() => Generators.ip(flags), flags);
     }
 }
+
+export default GenIp;

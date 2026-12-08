@@ -1,4 +1,5 @@
 import { Flags } from "@oclif/core";
+import { isEmpty } from "lodash-es";
 import type { NormalizeTarget } from "../../topics/audio/audio.js";
 import type { Job, Skip } from "../../topics/audio/command.js";
 import type { StreamInfo } from "../../topics/audio/ffmpeg.js";
@@ -18,7 +19,7 @@ const DEFAULT_CEILING = -1;
 const level = Flags.custom<number>({
     parse: async (input) => {
         const value = Number(input);
-        if (input.trim() === "" || !Number.isFinite(value)) {
+        if (isEmpty(input.trim()) || !Number.isFinite(value)) {
             throw new Error(
                 `Expected a level in dB, like -14, but got ${input}`
             );
@@ -27,7 +28,7 @@ const level = Flags.custom<number>({
     },
 });
 
-export default class AudioNormalize extends AudioCommand {
+class AudioNormalize extends AudioCommand {
     static override description = `Make audio files a consistent loudness.
 
 song.wav becomes song-normalized.wav, in the same format and at the same quality. By default each file is brought to ${DEFAULT_TARGET} LUFS, the loudness streaming services play music at, measured the way they do (EBU R128). Pick another target with --target, like -16 for podcasts or -23 for broadcast. --peak instead turns each file up or down until its loudest peak is at the ceiling, which suits samples and sound effects, where loudness over the whole file means less.
@@ -112,3 +113,5 @@ ${AUDIO_HELP}`;
         await this.process(argv, flags.yes);
     }
 }
+
+export default AudioNormalize;

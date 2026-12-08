@@ -3,7 +3,7 @@ import { LIST_FLAGS, listHelp, SwissCommand } from "../../shared/command.js";
 import { Editor } from "../../shared/editor.js";
 import { ZshStartup } from "../../topics/zsh/startup.js";
 
-export default class ZshFiles extends SwissCommand {
+class ZshFiles extends SwissCommand {
     static override description = `List the zsh startup files the other zsh commands read and change, in the order zsh runs them, with how many aliases, exported variables and PATH changes are in each.
 
 ${listHelp("open it in VS Code")}
@@ -52,3 +52,5 @@ ${ZshStartup.FILES_HELP.replace(/ `.*$/, "")}`;
         });
     }
 }
+
+export default ZshFiles;

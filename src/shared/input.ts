@@ -33,8 +33,6 @@ type ParsedInput<T> = {
     value: T;
 };
 
-class InputError extends UserError {}
-
 // Input a command reads from an argument, a file, stdin or the clipboard.
 class Input {
     // The text on the clipboard. noun is what to copy, for errors.
@@ -48,7 +46,7 @@ class Input {
             }
             throw error;
         }
-        if (text.trim() === "") {
+        if (isEmpty(text.trim())) {
             throw new InputError(
                 `The clipboard is empty; pass ${noun} or copy it first`
             );
@@ -128,6 +126,8 @@ class Input {
         return data;
     }
 }
+
+class InputError extends UserError {}
 
 export type { InputSource };
 export { Input, InputError };

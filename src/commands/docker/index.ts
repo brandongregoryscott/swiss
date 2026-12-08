@@ -2,7 +2,7 @@ import { Flags } from "@oclif/core";
 import { SwissCommand } from "../../shared/command.js";
 import { Exec } from "../../shared/exec.js";
 
-export default class Docker extends SwissCommand {
+class Docker extends SwissCommand {
     static override description = `Show Docker disk usage and reclaimable space.
 
 Uses your current Docker context and environment. Run docker prune to clean up unused resources.`;
@@ -31,3 +31,5 @@ Uses your current Docker context and environment. Run docker prune to clean up u
         );
     }
 }
+
+export default Docker;

@@ -1,3 +1,4 @@
+import { first } from "lodash-es";
 import {
     mkdirSync,
     mkdtempSync,
@@ -418,10 +419,12 @@ describe("removal plans", () => {
             ].join("\n")
         );
         const startup = await load();
-        const statements = startup.files[0]!.statements.map((statement) => ({
-            file: startup.files[0]!,
-            statement,
-        }));
+        const statements = first(startup.files)!.statements.map(
+            (statement) => ({
+                file: first(startup.files)!,
+                statement,
+            })
+        );
 
         expect(ZshStartup.forgetHint(statements.slice(0, 3))).toBe(
             "Run `unalias gs; unfunction f; unset TOKEN` to remove them from this shell too"

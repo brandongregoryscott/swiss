@@ -1,10 +1,10 @@
 import { Args, Flags } from "@oclif/core";
-import { isEmpty } from "lodash-es";
+import { first, isEmpty } from "lodash-es";
 import type { Note } from "../../topics/note/notes.js";
 import { SwissCommand } from "../../shared/command.js";
 import { NoteError, Notes } from "../../topics/note/notes.js";
 
-export default class NoteCopy extends SwissCommand {
+class NoteCopy extends SwissCommand {
     static override aliases = ["note:cp"];
 
     static override args = {
@@ -74,7 +74,7 @@ Without a note, pick one from a list of your notes, newest first; type to filter
     async #pick(notes: Note[]): Promise<Note> {
         const newest = Notes.newestFirst(notes);
         if (!this.terminal.interactive) {
-            return newest[0]!;
+            return first(newest)!;
         }
 
         const now = new Date();
@@ -88,3 +88,5 @@ Without a note, pick one from a list of your notes, newest first; type to filter
         return picked as Note;
     }
 }
+
+export default NoteCopy;

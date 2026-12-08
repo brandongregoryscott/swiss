@@ -1,3 +1,4 @@
+import { first, isEmpty } from "lodash-es";
 import { UserError } from "../../shared/errors.js";
 import { Exec } from "../../shared/exec.js";
 import { Text } from "../../shared/text.js";
@@ -77,10 +78,10 @@ class Ffmpeg {
             result.streams?.[0]?.duration,
             result.format?.duration,
         ]
-            .filter((value) => value != null && value.trim() !== "")
+            .filter((value) => value != null && !isEmpty(value.trim()))
             .map(Number)
             .find((value) => Number.isFinite(value) && value >= 0);
-        if (result.streams?.[0] == null || duration == null) {
+        if (first(result.streams) == null || duration == null) {
             throw new UserError(
                 `${Text.displayPath(file)} has no measurable audio duration`
             );
@@ -150,7 +151,7 @@ class Ffmpeg {
         const { streams } = JSON.parse(output) as {
             streams?: Array<Record<string, number | string | undefined>>;
         };
-        const stream = streams?.[0];
+        const stream = first(streams);
         if (stream == null) {
             throw new UserError(`${Text.displayPath(file)} has no audio in it`);
         }

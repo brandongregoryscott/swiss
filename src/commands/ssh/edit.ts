@@ -7,7 +7,7 @@ import { Files } from "../../shared/files.js";
 import { Text } from "../../shared/text.js";
 import { SshFiles } from "../../topics/ssh/files.js";
 
-export default class SshEdit extends SwissCommand {
+class SshEdit extends SwissCommand {
     static override args = {
         file: Args.string({
             default: "config",
@@ -46,3 +46,5 @@ export default class SshEdit extends SwissCommand {
         this.log(`Opened ${Text.displayPath(file)}`);
     }
 }
+
+export default SshEdit;

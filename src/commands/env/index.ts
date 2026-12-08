@@ -22,7 +22,7 @@ type EnvVariable = {
     value: string;
 };
 
-export default class EnvCommand extends SwissCommand {
+class EnvCommand extends SwissCommand {
     static override args = {
         search: searchArg("variables", "name"),
     };
@@ -127,3 +127,5 @@ To change them, use \`<%= config.bin %> env set\`, \`<%= config.bin %> env unset
         });
     }
 }
+
+export default EnvCommand;

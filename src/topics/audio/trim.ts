@@ -1,3 +1,4 @@
+import { first, last } from "lodash-es";
 import { link, lstat, mkdtemp, rename, rm } from "node:fs/promises";
 import path from "node:path";
 import { nullIfMissing, UserError } from "../../shared/errors.js";
@@ -5,10 +6,7 @@ import { Exec } from "../../shared/exec.js";
 import { Audio } from "./audio.js";
 import { Ffmpeg } from "./ffmpeg.js";
 
-type Silence = { end: number; start: number };
 type TrimOptions = { padding: number; silence: number; threshold: number };
-type TrimRange = { end: number; start: number };
-type Fingerprint = { dev: number; ino: number; mtimeMs: number; size: number };
 type TrimPair = {
     original: string;
     originalDuration: number;
@@ -17,6 +15,9 @@ type TrimPair = {
     trimmedDuration: number;
     trimmedState: Fingerprint;
 };
+type Silence = { end: number; start: number };
+type TrimRange = { end: number; start: number };
+type Fingerprint = { dev: number; ino: number; mtimeMs: number; size: number };
 
 function trimmedPath(file: string): string {
     return Audio.outputPath(file, { suffix: "-trimmed" });
@@ -48,16 +49,16 @@ function trimRange(
     duration: number,
     padding: number
 ): null | TrimRange {
-    const first = intervals[0];
-    const last = intervals.at(-1);
+    const firstSilence = first(intervals);
+    const lastSilence = last(intervals);
     // ffmpeg rounds printed times; never treat an interior pause as an edge.
     const start =
-        first != null && first.start <= 0.000001
-            ? Math.max(0, first.end - padding)
+        firstSilence != null && firstSilence.start <= 0.000001
+            ? Math.max(0, firstSilence.end - padding)
             : 0;
     const end =
-        last != null && last.end >= duration - 0.000001
-            ? Math.min(duration, last.start + padding)
+        lastSilence != null && lastSilence.end >= duration - 0.000001
+            ? Math.min(duration, lastSilence.start + padding)
             : duration;
     if (
         end <= start ||
@@ -69,28 +70,6 @@ function trimRange(
         return null;
     }
     return { end, start };
-}
-
-async function fingerprint(file: string): Promise<Fingerprint> {
-    const info = await lstat(file);
-    if (!info.isFile()) {
-        throw new UserError(`Not a regular file: ${file}`);
-    }
-    return {
-        dev: info.dev,
-        ino: info.ino,
-        mtimeMs: info.mtimeMs,
-        size: info.size,
-    };
-}
-
-function sameFile(a: Fingerprint, b: Fingerprint): boolean {
-    return (
-        a.dev === b.dev &&
-        a.ino === b.ino &&
-        a.size === b.size &&
-        a.mtimeMs === b.mtimeMs
-    );
 }
 
 async function readPair(original: string): Promise<TrimPair> {
@@ -141,12 +120,12 @@ async function trimSample(
     // MP3/AAC container durations can include encoder delay. Use the decoded timeline
     // reported by the measuring pass so trailing silence is recognized in those files too.
     const decodedDuration =
-        Array.from(
-            report.matchAll(/^out_time_us=(\d+)$/gm),
-            (match) => Number(match[1]) / 1_000_000
-        )
-            .filter((value) => value > 0)
-            .at(-1) ?? duration;
+        last(
+            Array.from(
+                report.matchAll(/^out_time_us=(\d+)$/gm),
+                (match) => Number(match[1]) / 1_000_000
+            ).filter((value) => value > 0)
+        ) ?? duration;
     const range = trimRange(
         parseSilence(report, decodedDuration),
         decodedDuration,
@@ -211,6 +190,28 @@ async function replaceOriginal(pair: TrimPair): Promise<void> {
     // Rename replaces the original in one operation. If it fails, both files retain
     // their names; there is no gap between deleting the original and moving the trim.
     await rename(pair.trimmed, pair.original);
+}
+
+async function fingerprint(file: string): Promise<Fingerprint> {
+    const info = await lstat(file);
+    if (!info.isFile()) {
+        throw new UserError(`Not a regular file: ${file}`);
+    }
+    return {
+        dev: info.dev,
+        ino: info.ino,
+        mtimeMs: info.mtimeMs,
+        size: info.size,
+    };
+}
+
+function sameFile(a: Fingerprint, b: Fingerprint): boolean {
+    return (
+        a.dev === b.dev &&
+        a.ino === b.ino &&
+        a.size === b.size &&
+        a.mtimeMs === b.mtimeMs
+    );
 }
 
 export type { Silence, TrimOptions, TrimPair, TrimRange };

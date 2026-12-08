@@ -4,8 +4,6 @@ import { UserError } from "../../shared/errors.js";
 import { Files } from "../../shared/files.js";
 import { Nvm } from "./nvm.js";
 
-class LockfileError extends UserError {}
-
 type PackageManager = "bun" | "npm" | "pnpm";
 
 type Lockfile = {
@@ -72,6 +70,8 @@ class Lockfiles {
         );
     }
 }
+
+class LockfileError extends UserError {}
 
 export type { Lockfile, LockfileUpdater, PackageManager };
 export { LockfileError, Lockfiles };

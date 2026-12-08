@@ -2,7 +2,7 @@ import { Flags } from "@oclif/core";
 import { Arn } from "../../topics/gen/arn.js";
 import { GEN_FLAGS, GenCommand, SEED_FLAG } from "../../topics/gen/command.js";
 
-export default class GenArn extends GenCommand {
+class GenArn extends GenCommand {
     static override description = `Generate realistic-looking AWS ARNs, for test data and docs.
 
 The resource type, region, account and names are random unless they're given. IAM resources leave the region out, and S3 buckets the region and account, like real ARNs do. The partition follows the region, so cn-north-1 gives arn:aws-cn.`;
@@ -49,3 +49,5 @@ The resource type, region, account and names are random unless they're given. IA
         await this.generate(() => Arn.generate(flags), flags);
     }
 }
+
+export default GenArn;

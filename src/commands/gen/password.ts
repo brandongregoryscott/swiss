@@ -2,7 +2,7 @@ import { Flags } from "@oclif/core";
 import { GEN_FLAGS, GenCommand } from "../../topics/gen/command.js";
 import { Generators } from "../../topics/gen/generators.js";
 
-export default class GenPassword extends GenCommand {
+class GenPassword extends GenCommand {
     static override description = `Generate strong random passwords.
 
 They're made with a cryptographically secure generator, and have at least one lowercase letter, uppercase letter, digit and symbol. The symbols are ones that rarely need quoting in shells, .env files or URLs: - _ . ! @ # % ^ * + = ~`;
@@ -40,3 +40,5 @@ They're made with a cryptographically secure generator, and have at least one lo
         );
     }
 }
+
+export default GenPassword;

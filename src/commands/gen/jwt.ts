@@ -7,7 +7,7 @@ import { Jwt } from "../../shared/jwt.js";
 import { GEN_FLAGS, GenCommand, SEED_FLAG } from "../../topics/gen/command.js";
 import { Generators } from "../../topics/gen/generators.js";
 
-export default class GenJwt extends GenCommand {
+class GenJwt extends GenCommand {
     static override description = `Generate signed JWTs for testing.
 
 The payload has a random sub, name and email, an iat of now and an exp of an hour from now. --claim adds to or overrides them, and its value is parsed as JSON when it can be, like 42 or '["admin"]'.
@@ -97,3 +97,5 @@ To read a token back, use \`<%= config.bin %> jwt\`.`;
         }, flags);
     }
 }
+
+export default GenJwt;

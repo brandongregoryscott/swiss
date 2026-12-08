@@ -1,4 +1,5 @@
 import { Flags } from "@oclif/core";
+import { isEmpty } from "lodash-es";
 import { lstat } from "node:fs/promises";
 import path from "node:path";
 import type { TrimPair } from "../../topics/audio/trim.js";
@@ -16,7 +17,7 @@ import {
     validatePair,
 } from "../../topics/audio/trim.js";
 
-export default class AudioTrim extends SwissCommand {
+class AudioTrim extends SwissCommand {
     static override cancelled = "Originals kept; trimmed files remain";
 
     static override description = `Trim silence from the beginning and end of audio samples, then compare them before replacing originals.
@@ -66,7 +67,7 @@ In a terminal, review successful trims: left plays the original, right plays the
 
     async run(): Promise<void> {
         const { argv, flags } = await this.parse(AudioTrim);
-        if (argv.length === 0) {
+        if (isEmpty(argv)) {
             throw new UserError(
                 "Give at least one audio file or sample directory"
             );
@@ -148,7 +149,7 @@ In a terminal, review successful trims: left plays the original, right plays the
                 );
             }
         }
-        if (pairs.length === 0) {
+        if (isEmpty(pairs)) {
             this.log("No trimmed samples to review; originals kept");
             return;
         }
@@ -174,7 +175,7 @@ In a terminal, review successful trims: left plays the original, right plays the
                 removable.push(pair);
             }
         }
-        if (removable.length === 0) {
+        if (isEmpty(removable)) {
             this.log("No originals replaced; trimmed files remain");
             return;
         }
@@ -212,7 +213,7 @@ In a terminal, review successful trims: left plays the original, right plays the
 function seconds(input: string, flag: string, zero: boolean): number {
     const value = Number(input);
     if (
-        input.trim() === "" ||
+        isEmpty(input.trim()) ||
         !Number.isFinite(value) ||
         (zero ? value < 0 : value <= 0)
     ) {
@@ -222,3 +223,5 @@ function seconds(input: string, flag: string, zero: boolean): number {
     }
     return value;
 }
+
+export default AudioTrim;

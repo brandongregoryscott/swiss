@@ -1,10 +1,8 @@
-import { escapeRegExp, isPlainObject, isString } from "lodash-es";
+import { escapeRegExp, first, isPlainObject, isString } from "lodash-es";
 import path from "node:path";
 import semver from "semver";
 import { UserError } from "../../shared/errors.js";
 import { Git } from "../../shared/git/git.js";
-
-class ManifestError extends UserError {}
 
 type DependencySection =
     | "dependencies"
@@ -64,7 +62,7 @@ class Manifests {
     }
 
     static oldestVersion(bumps: ManifestBump[]): string {
-        return semver.sort(bumps.map((bump) => bump.currentVersion))[0]!;
+        return first(semver.sort(bumps.map((bump) => bump.currentVersion)))!;
     }
 
     static rewrite(text: string, pkg: string, bumps: ManifestBump[]): string {
@@ -118,6 +116,8 @@ class Manifests {
         return checks;
     }
 }
+
+class ManifestError extends UserError {}
 
 function dependencySpec(
     manifest: Record<string, unknown>,

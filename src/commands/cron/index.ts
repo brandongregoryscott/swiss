@@ -5,7 +5,7 @@ import { Dates } from "../../shared/dates/dates.js";
 import { Input } from "../../shared/input.js";
 import { Cron } from "../../topics/cron/cron.js";
 
-export default class CronCommand extends SwissCommand {
+class CronCommand extends SwissCommand {
     static override args = {
         pattern: Args.string({
             description:
@@ -103,3 +103,5 @@ For common patterns to start from, use \`<%= config.bin %> cron examples\`.`;
         }
     }
 }
+
+export default CronCommand;

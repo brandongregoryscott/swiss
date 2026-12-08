@@ -11,7 +11,7 @@ const TEMPLATES = {
     [ZshConfigSection.NAME]: ZshConfigSection.TEMPLATE,
 };
 
-export default class ConfigInit extends SwissCommand {
+class ConfigInit extends SwissCommand {
     static override description = `Create the config file with every setting at its default.
 
 The file is ${ConfigFile.DISPLAY_PATH}. Sections already in it are left untouched, so this is safe to rerun after upgrading to pick up sections for new commands. Required settings, like ${OrgConfigSection.NAME}.name, are left blank for you to fill in.`;
@@ -34,3 +34,5 @@ The file is ${ConfigFile.DISPLAY_PATH}. Sections already in it are left untouche
         this.log(`Added ${result.added.join(", ")} to ${result.path}`);
     }
 }
+
+export default ConfigInit;

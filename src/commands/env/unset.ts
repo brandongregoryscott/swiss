@@ -9,7 +9,7 @@ import { EnvFile } from "../../shared/env-files.js";
 import { EnvFiles } from "../../topics/env/files.js";
 import { ENV_DIR_FLAG, ENV_FILE_FLAG } from "../../topics/env/flags.js";
 
-export default class EnvUnset extends SwissCommand {
+class EnvUnset extends SwissCommand {
     static override aliases = ["env:rm"];
 
     static override cancelled = "Nothing removed";
@@ -79,14 +79,22 @@ ${REMOVE_HELP}`;
                     value: key,
                 })),
             columns: ["NAME", "FILE"],
-            describe: ({ file, key }) => `${key} in ${file.display}`,
+            describe: (envKey) => {
+                const { file, key } = envKey;
+                return `${key} in ${file.display}`;
+            },
             names: keys,
             notFound: (missing) =>
                 `${missing.join(", ")} ${missing.length === 1 ? "isn't" : "aren't"} set in any env file`,
             noun: ["variable", "variables"],
             plan: async (picked) => EnvFiles.planUnset(files, picked),
-            row: ({ file, key }) => [key, file.display],
+            row: (envKey) => {
+                const { file, key } = envKey;
+                return [key, file.display];
+            },
             yes: flags.yes,
         });
     }
 }
+
+export default EnvUnset;

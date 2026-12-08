@@ -1,3 +1,4 @@
+import { isEmpty } from "lodash-es";
 import { SwissCommand } from "../shared/command.js";
 import { ConfigFile } from "../shared/config/config.js";
 import { ZshConfigSection } from "../shared/config/zsh-config.js";
@@ -7,7 +8,7 @@ import { TerminalProfile } from "../topics/configure/terminal-profile.js";
 import { configureZsh } from "../topics/zsh/configure.js";
 import { ZshStartup } from "../topics/zsh/startup.js";
 
-export default class Configure extends SwissCommand {
+class Configure extends SwissCommand {
     static override description = `Apply your Swiss configuration to this machine.
 
 Reads ${ConfigFile.DISPLAY_PATH}, using defaults for settings left out. Run \`<%= config.bin %> config init\` to create an editable template.
@@ -33,7 +34,7 @@ Applies settings and bundled configuration files for your platform, reporting wh
                 ZshStartup.location(change),
             ]),
         ]);
-        if (written.length === 0) {
+        if (isEmpty(written)) {
             this.log("Your shell already has these settings");
         } else {
             this.log(this.style("dim", ZshStartup.reloadHint(written)));
@@ -61,3 +62,5 @@ Applies settings and bundled configuration files for your platform, reporting wh
         }
     }
 }
+
+export default Configure;

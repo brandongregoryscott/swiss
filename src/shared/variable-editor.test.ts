@@ -1,4 +1,4 @@
-import { flatten, last } from "lodash-es";
+import { first, flatten, last } from "lodash-es";
 import { describe, expect, it } from "vitest";
 import type { ShownPrompt } from "./scripted-prompts.js";
 import type { VariableStore } from "./variable-editor.js";
@@ -91,7 +91,7 @@ describe("VariableEditor", () => {
 
         await VariableEditor.edit(terminal, store, { reveal: false });
 
-        expect(prompts.shown[0]!.options![0]!.hint).toBe(
+        expect(first(first(prompts.shown)!.options!)!.hint).toBe(
             "read-only, ~/.zshrc:1"
         );
         expect(prompts.said).toContain(
@@ -109,22 +109,21 @@ describe("VariableEditor", () => {
         await VariableEditor.edit(terminal, store, { reveal: false });
         await VariableEditor.edit(terminal, store, { reveal: true });
 
-        expect(prompts.shown.map((menu) => menu.options![0]!.hint)).toEqual([
-            "••••••••",
-            "secret",
-        ]);
+        expect(prompts.shown.map((menu) => first(menu.options!)!.hint)).toEqual(
+            ["••••••••", "secret"]
+        );
     });
 });
-
-function labels(menu: ShownPrompt): Array<string | undefined> {
-    return (menu.options ?? []).map((option) => option.label);
-}
 
 // Variables kept in memory, which refuses names with spaces and the value "refused".
 type FakeStoreResult = {
     saved: () => Record<string, string>;
     store: VariableStore;
 };
+
+function labels(menu: ShownPrompt): Array<string | undefined> {
+    return (menu.options ?? []).map((option) => option.label);
+}
 
 function fakeStore(
     initial: Record<string, string>,

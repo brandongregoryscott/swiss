@@ -25,7 +25,7 @@ const STATUS_STYLES: Record<SyncStatus, Style> = {
     updated: "green",
 };
 
-export default class OrgSync extends SwissCommand {
+class OrgSync extends SwissCommand {
     static override description = `Clone any missing repos from a GitHub org and fast-forward the default branch of the ones already cloned.
 
 Repos that aren't at <rootDir>/<repo> yet are cloned. For the rest, the local default branch is fast-forwarded to origin whatever branch you have checked out:
@@ -105,3 +105,5 @@ ${OrgConfigSection.HELP}`;
         );
     }
 }
+
+export default OrgSync;

@@ -1,3 +1,4 @@
+import { first, isEmpty } from "lodash-es";
 import { readdir, readFile } from "node:fs/promises";
 import path from "node:path";
 import type { ManifestBump, Target } from "./manifests.js";
@@ -24,12 +25,14 @@ class PullRequestBody {
         const { bumps, changelog, notes, target, template } = options;
         const sections = [
             summarize(target, bumps),
-            ...notes.map((note) => note.trim()).filter((note) => note !== ""),
+            ...notes
+                .map((note) => note.trim())
+                .filter((note) => !isEmpty(note)),
         ];
         if (changelog != null) {
             sections.push(`## Changelog\n\n${changelog}`);
         }
-        if (template != null && template.trim() !== "") {
+        if (template != null && !isEmpty(template.trim())) {
             sections.push(
                 template.trim().replace(TECHNICAL_DOCS_CHECKBOX, "$1[x]$2")
             );
@@ -60,7 +63,7 @@ class PullRequestBody {
             entry.toLowerCase().endsWith(".md")
         );
         return templates.length === 1
-            ? readFile(path.join(dir, templates[0]!), "utf8")
+            ? readFile(path.join(dir, first(templates)!), "utf8")
             : null;
     }
 }

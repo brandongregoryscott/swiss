@@ -4,7 +4,7 @@ import { Input } from "../../shared/input.js";
 import { MarkdownTable } from "../../topics/table/markdown-table.js";
 import { TablePrompt } from "../../topics/table/prompt.js";
 
-export default class Table extends SwissCommand {
+class Table extends SwissCommand {
     static override args = {
         file: Args.string({
             description:
@@ -112,3 +112,5 @@ Start from an existing table by passing a file or using --paste. The first markd
             : null;
     }
 }
+
+export default Table;

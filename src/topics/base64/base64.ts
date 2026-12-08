@@ -5,8 +5,6 @@ type EncodeOptions = {
     url?: boolean;
 };
 
-class Base64Error extends UserError {}
-
 class Base64 {
     // Accepts either alphabet, with or without padding, and ignores whitespace so line-wrapped
     // output from other tools decodes too.
@@ -50,6 +48,8 @@ class Base64 {
         return !/[\u0000-\u0008\u000B\u000C\u000E-\u001F\u007F]/.test(text);
     }
 }
+
+class Base64Error extends UserError {}
 
 export type { EncodeOptions };
 export { Base64, Base64Error };

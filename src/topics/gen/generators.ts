@@ -1,5 +1,5 @@
 import { faker } from "@faker-js/faker";
-import { times } from "lodash-es";
+import { first, isEmpty, times } from "lodash-es";
 import { createHash, randomBytes, randomInt } from "node:crypto";
 import { UserError } from "../../shared/errors.js";
 import { PASSPHRASE_WORDS } from "./wordlist.js";
@@ -84,8 +84,6 @@ const PASSWORD_CLASSES = [
     "0123456789",
 ];
 
-class GeneratorError extends UserError {}
-
 class Generators {
     static readonly HASH_ALGORITHMS = Object.keys(
         HASH_LENGTHS
@@ -165,7 +163,7 @@ class Generators {
         const octets = times(6, () => faker.number.int({ max: 255, min: 0 }));
         if (options.local === true) {
             // Sets the locally administered bit and clears the multicast bit.
-            octets[0] = (octets[0]! | 0b10) & ~0b1;
+            octets[0] = (first(octets)! | 0b10) & ~0b1;
         }
         const hex = octets
             .map((octet) => octet.toString(16).padStart(2, "0"))
@@ -298,7 +296,7 @@ class Generators {
             .replace(/['’]/g, "")
             .replace(/[^a-z0-9]+/g, "-")
             .replace(/^-+|-+$/g, "");
-        if (slug === "") {
+        if (isEmpty(slug)) {
             throw new GeneratorError(
                 `${JSON.stringify(text)} has no letters or numbers to make a slug from`
             );
@@ -313,6 +311,8 @@ class Generators {
             : faker.string.uuid({ version: 4 });
     }
 }
+
+class GeneratorError extends UserError {}
 
 export type {
     HashAlgorithm,

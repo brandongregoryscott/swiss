@@ -9,7 +9,7 @@ import {
 } from "../../topics/deploy/command.js";
 import { DeployError, Deploys } from "../../topics/deploy/deploys.js";
 
-export default class DeployReset extends DeployCommand {
+class DeployReset extends DeployCommand {
     static override description = `Deploy repos' default branches to their deploy checkouts, creating any that don't exist yet.
 
 The default branch is the one origin names, or else main or master. Like \`<%= config.bin %> deploy branch\`, the main clone's local branch is deployed unless --pull is passed. Without repo names, every repo is reset. Every name is checked before anything moves.
@@ -79,3 +79,5 @@ ${DeployConfigSection.HELP}`;
         await this.waitForTilt(repos, since, limit);
     }
 }
+
+export default DeployReset;

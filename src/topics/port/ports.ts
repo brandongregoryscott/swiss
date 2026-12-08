@@ -5,8 +5,6 @@ import { isExternalFailure, UserError } from "../../shared/errors.js";
 import { Exec } from "../../shared/exec.js";
 import { Text } from "../../shared/text.js";
 
-class PortError extends UserError {}
-
 // A process listening on a TCP port. A process listening on several ports is one listener per port.
 type Listener = {
     // Local addresses it's bound to, with "*" for every interface.
@@ -192,6 +190,8 @@ class Ports {
         ];
     }
 }
+
+class PortError extends UserError {}
 
 // Splits an lsof socket name like *:3000, 127.0.0.1:5432 or [::1]:8080.
 function parseAddress(name: string): { address: string; port: number } | null {

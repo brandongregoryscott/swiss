@@ -1,3 +1,4 @@
+import { first } from "lodash-es";
 import { mkdirSync, mkdtempSync, rmSync, writeFileSync } from "node:fs";
 import { tmpdir } from "node:os";
 import path from "node:path";
@@ -99,16 +100,16 @@ describe("Nvm", () => {
                 ([, args]) => args[1]?.includes("nvm use") === true
             );
             expect(installs).toHaveLength(1);
-            expect(installs[0]?.[1].slice(2)).toEqual(["bash", "24"]);
+            expect(first(installs)?.[1].slice(2)).toEqual(["bash", "24"]);
             expect(execs).toHaveLength(2);
-            expect(execs[0]?.[1].slice(2)).toEqual([
+            expect(first(execs)?.[1].slice(2)).toEqual([
                 "bash",
                 "24",
                 "npm",
                 "install",
                 "--no-audit",
             ]);
-            expect(execs[0]?.[2]).toEqual({
+            expect(first(execs)?.[2]).toEqual({
                 cwd: repoDir,
                 env: { NVM_DIR: nvmDir },
             });

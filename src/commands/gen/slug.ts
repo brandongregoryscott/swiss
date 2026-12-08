@@ -3,7 +3,7 @@ import { isEmpty } from "lodash-es";
 import { GEN_FLAGS, GenCommand, SEED_FLAG } from "../../topics/gen/command.js";
 import { Generators } from "../../topics/gen/generators.js";
 
-export default class GenSlug extends GenCommand {
+class GenSlug extends GenCommand {
     static override description = `Turn text into a slug, or generate a random one.
 
 Slugs are lowercase ASCII words joined by hyphens, with accents stripped and apostrophes dropped, so "Café Owner's Guide" becomes cafe-owners-guide. Without any text, a random slug of words like brave-otter is generated instead.`;
@@ -49,3 +49,5 @@ Slugs are lowercase ASCII words joined by hyphens, with accents stripped and apo
         }
     }
 }
+
+export default GenSlug;

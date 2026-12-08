@@ -1,4 +1,5 @@
 import { Prompt } from "@clack/core";
+import { first } from "lodash-es";
 import { afterEach, describe, expect, it, vi } from "vitest";
 import { ClassifyPrompt } from "./classify-prompt.js";
 import { CATEGORIES, Classification } from "./classify.js";
@@ -33,7 +34,7 @@ describe("classification autoplay", () => {
     it("plays the selected sample on toggle, follows navigation, and leaves category changes uninterrupted", () => {
         const classification = session();
         const prompt = new ClassifyPrompt(classification, process.stderr);
-        const player = vi.mocked(SamplePlayer).mock.instances[0]!;
+        const player = first(vi.mocked(SamplePlayer).mock.instances)!;
         prompt.emit("key", "a", { name: "a" });
         expect(classification.autoplay).toBe(true);
         expect(player.toggle).toHaveBeenLastCalledWith("/samples/1.wav");
@@ -68,7 +69,7 @@ describe("classification autoplay", () => {
         expect(await ClassifyPrompt.edit(classification, process.stderr)).toBe(
             classification
         );
-        const player = vi.mocked(SamplePlayer).mock.instances[0]!;
+        const player = first(vi.mocked(SamplePlayer).mock.instances)!;
         expect(player.toggle).toHaveBeenCalledWith("/samples/1.wav");
         expect(player.stop).toHaveBeenCalledOnce();
         expect(classification.autoplay).toBe(true);
@@ -80,7 +81,7 @@ describe("classification autoplay", () => {
         expect(
             await ClassifyPrompt.edit(classification, process.stderr)
         ).toBeNull();
-        const player = vi.mocked(SamplePlayer).mock.instances[0]!;
+        const player = first(vi.mocked(SamplePlayer).mock.instances)!;
         expect(player.toggle).not.toHaveBeenCalled();
         expect(player.stop).toHaveBeenCalledOnce();
     });

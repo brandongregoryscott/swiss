@@ -1,3 +1,4 @@
+import { first } from "lodash-es";
 import { styleText } from "node:util";
 import type { Style } from "../../shared/text.js";
 import type { Alignment, Table } from "./markdown-table.js";
@@ -198,7 +199,7 @@ class TableGrid {
 
         return [
             border("┌", "┬", "┐"),
-            lines[0]!,
+            first(lines)!,
             delimiter,
             ...lines.slice(1),
             border("└", "┴", "┘"),

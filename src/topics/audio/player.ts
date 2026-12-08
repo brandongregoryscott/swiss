@@ -1,4 +1,5 @@
 import type { ChildProcess } from "node:child_process";
+import { isEmpty } from "lodash-es";
 import { spawn } from "node:child_process";
 
 // Playback runs separately from the prompt and never reads its keyboard input.
@@ -55,7 +56,7 @@ class SamplePlayer {
             this.message =
                 code === 0
                     ? "Finished · Space to replay"
-                    : `Couldn't play: ${reason === "" ? `${command} exited ${String(code)}` : reason}`;
+                    : `Couldn't play: ${isEmpty(reason) ? `${command} exited ${String(code)}` : reason}`;
             this.#changed();
         });
     }

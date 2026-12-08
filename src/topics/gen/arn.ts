@@ -52,7 +52,10 @@ const REGIONS: Record<ArnPartition, string[]> = {
 
 const TEMPLATES = {
     dynamodb: {
-        resource: ({ pascal }) => `table/${pascal}`,
+        resource: (names) => {
+            const { pascal } = names;
+            return `table/${pascal}`;
+        },
         service: "dynamodb",
     },
     ec2: {
@@ -61,17 +64,26 @@ const TEMPLATES = {
         service: "ec2",
     },
     ecr: {
-        resource: ({ kebab }) => `repository/${kebab}`,
+        resource: (names) => {
+            const { kebab } = names;
+            return `repository/${kebab}`;
+        },
         service: "ecr",
     },
     "iam-policy": {
         omit: "region",
-        resource: ({ pascal }) => `policy/${pascal}Policy`,
+        resource: (names) => {
+            const { pascal } = names;
+            return `policy/${pascal}Policy`;
+        },
         service: "iam",
     },
     "iam-role": {
         omit: "region",
-        resource: ({ pascal }) => `role/${pascal}Role`,
+        resource: (names) => {
+            const { pascal } = names;
+            return `role/${pascal}Role`;
+        },
         service: "iam",
     },
     "iam-user": {
@@ -84,39 +96,56 @@ const TEMPLATES = {
         service: "kms",
     },
     lambda: {
-        resource: ({ kebab }) => `function:${kebab}`,
+        resource: (names) => {
+            const { kebab } = names;
+            return `function:${kebab}`;
+        },
         service: "lambda",
     },
     logs: {
-        resource: ({ kebab }) => `log-group:/aws/lambda/${kebab}`,
+        resource: (names) => {
+            const { kebab } = names;
+            return `log-group:/aws/lambda/${kebab}`;
+        },
         service: "logs",
     },
     rds: {
-        resource: ({ kebab }) => `db:${kebab}-db`,
+        resource: (names) => {
+            const { kebab } = names;
+            return `db:${kebab}-db`;
+        },
         service: "rds",
     },
     s3: {
         omit: "region-and-account",
-        resource: ({ kebab }) =>
-            `${kebab}-${faker.string.alphanumeric({ casing: "lower", length: 6 })}`,
+        resource: (names) => {
+            const { kebab } = names;
+            return `${kebab}-${faker.string.alphanumeric({ casing: "lower", length: 6 })}`;
+        },
         service: "s3",
     },
     secretsmanager: {
-        resource: ({ kebab }) =>
-            `secret:prod/${kebab}-${faker.string.alphanumeric(6)}`,
+        resource: (names) => {
+            const { kebab } = names;
+            return `secret:prod/${kebab}-${faker.string.alphanumeric(6)}`;
+        },
         service: "secretsmanager",
     },
     sns: {
-        resource: ({ kebab }) => `${kebab}-topic`,
+        resource: (names) => {
+            const { kebab } = names;
+            return `${kebab}-topic`;
+        },
         service: "sns",
     },
     sqs: {
-        resource: ({ kebab }) => `${kebab}-queue`,
+        resource: (names) => {
+            const { kebab } = names;
+            return `${kebab}-queue`;
+        },
         service: "sqs",
     },
 } satisfies Record<string, Template>;
-
-class ArnError extends UserError {}
 
 class Arn {
     static readonly PARTITIONS = ARN_PARTITIONS;
@@ -171,6 +200,8 @@ class Arn {
         return faker.string.numeric({ allowLeadingZeros: false, length: 12 });
     }
 }
+
+class ArnError extends UserError {}
 
 export type { ArnOptions, ArnPartition, ArnType };
 export { Arn, ArnError };

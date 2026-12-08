@@ -1,4 +1,4 @@
-import { compact, orderBy } from "lodash-es";
+import { compact, first, orderBy } from "lodash-es";
 import { realpath } from "node:fs/promises";
 import path from "node:path";
 import type { Worktree } from "../../shared/git/git.js";
@@ -7,8 +7,6 @@ import { UserError, settle } from "../../shared/errors.js";
 import { Files } from "../../shared/files.js";
 import { Git } from "../../shared/git/git.js";
 import { Text } from "../../shared/text.js";
-
-class WorktreeError extends UserError {}
 
 // A worktree with what's needed to show it in a list.
 type WorktreeInfo = {
@@ -139,7 +137,9 @@ class Worktrees {
             }
         }
         const checkout =
-            options.checkout && items.length === 1 && items[0]!.branch != null;
+            options.checkout &&
+            items.length === 1 &&
+            first(items)!.branch != null;
         return {
             blocked,
             checkout,
@@ -248,6 +248,8 @@ class Worktrees {
         ]).join(", ");
     }
 }
+
+class WorktreeError extends UserError {}
 
 // Why removing worktree would lose something, which only --force allows, or null.
 function needsForce(worktree: WorktreeInfo): null | string {

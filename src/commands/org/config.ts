@@ -31,7 +31,7 @@ const SETTING_LABELS: Record<Setting, string> = {
     skipForks: "Skip forks",
 };
 
-export default class OrgConfigCommand extends SwissCommand {
+class OrgConfigCommand extends SwissCommand {
     // The org's repos, listed once for each org and host while editing.
     readonly #repos = OrgRepos.cached();
 
@@ -59,7 +59,7 @@ ${OrgConfigSection.HELP}`;
             `Editing ${OrgConfigSection.NAME} settings in ${this.#draft.path}`
         );
 
-        if (this.#draft.text("name") === "") {
+        if (isEmpty(this.#draft.text("name"))) {
             await this.#editSetting("name");
         }
 
@@ -142,7 +142,7 @@ ${OrgConfigSection.HELP}`;
                 })
             );
             const trimmed = (entry ?? "").trim();
-            if (trimmed === "") {
+            if (isEmpty(trimmed)) {
                 break;
             }
             added.push(trimmed);
@@ -175,7 +175,7 @@ ${OrgConfigSection.HELP}`;
                         initialValue: this.#draft.text(setting),
                         message: SETTING_LABELS[setting],
                         validate: (input) =>
-                            (input ?? "").trim() === "" && setting === "name"
+                            isEmpty((input ?? "").trim()) && setting === "name"
                                 ? "Enter the GitHub org to sync"
                                 : undefined,
                     })
@@ -326,3 +326,5 @@ ${OrgConfigSection.HELP}`;
         }
     }
 }
+
+export default OrgConfigCommand;

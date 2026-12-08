@@ -1,4 +1,4 @@
-import { sortBy } from "lodash-es";
+import { isEmpty, sortBy } from "lodash-es";
 import { readdir, readFile, stat } from "node:fs/promises";
 import { homedir } from "node:os";
 import path from "node:path";
@@ -193,7 +193,7 @@ function detail(entry: LoadedEntry, keys: SshKeyPair[]): string {
         case "public key": {
             const key = SshKeys.parsePublicKey(entry.text!)!;
             return [key.type, key.fingerprint, key.comment]
-                .filter((part) => part !== "")
+                .filter((part) => !isEmpty(part))
                 .join(" ");
         }
         default: {
@@ -205,7 +205,7 @@ function detail(entry: LoadedEntry, keys: SshKeyPair[]): string {
 function countLines(text: null | string): number {
     return (text ?? "")
         .split(/\r?\n/)
-        .filter((line) => line.trim() !== "" && !line.trim().startsWith("#"))
+        .filter((line) => !isEmpty(line.trim()) && !line.trim().startsWith("#"))
         .length;
 }
 

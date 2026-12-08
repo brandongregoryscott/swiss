@@ -1,3 +1,4 @@
+import { first, isEmpty } from "lodash-es";
 import { readFile } from "node:fs/promises";
 import { homedir } from "node:os";
 import path from "node:path";
@@ -5,8 +6,6 @@ import { nullIfMissing, UserError } from "../../shared/errors.js";
 import { Exec } from "../../shared/exec.js";
 import { Files } from "../../shared/files.js";
 import { PromiseCache } from "../../shared/promise-cache.js";
-
-class NvmError extends UserError {}
 
 type NodeVersion = {
     file: string;
@@ -88,12 +87,14 @@ class Nvm {
     }
 }
 
+class NvmError extends UserError {}
+
 function parseNodeVersion(name: string, text: string): null | string {
     if (name === ".tool-versions") {
         return TOOL_VERSIONS_NODE.exec(text)?.[1] ?? null;
     }
-    const version = text.trim().split(/\s+/)[0];
-    return version == null || version === "" ? null : version;
+    const version = first(text.trim().split(/\s+/));
+    return version == null || isEmpty(version) ? null : version;
 }
 
 export type { NodeVersion, NvmRunner, NvmRunOptions };

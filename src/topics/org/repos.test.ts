@@ -1,3 +1,4 @@
+import { range } from "lodash-es";
 import { describe, expect, it } from "vitest";
 import type { OrgConfig } from "../../shared/config/org-config.js";
 import type { OrgRepo } from "../../shared/git/github.js";
@@ -73,9 +74,8 @@ describe("OrgRepos", () => {
         });
 
         it("says when gh's limit may have cut the list short", async () => {
-            const repos = Array.from(
-                { length: GitHub.REPO_LIST_LIMIT },
-                (_, index) => fakeRepo(`repo-${index}`)
+            const repos = range(GitHub.REPO_LIST_LIMIT).map((index) =>
+                fakeRepo(`repo-${index}`)
             );
 
             const list = await OrgRepos.list(config, source(repos));

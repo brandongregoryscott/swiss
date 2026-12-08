@@ -1,5 +1,12 @@
 import { faker } from "@faker-js/faker";
-import { functions, isEmpty, isObjectLike, isString, sortBy } from "lodash-es";
+import {
+    first,
+    functions,
+    isEmpty,
+    isObjectLike,
+    isString,
+    sortBy,
+} from "lodash-es";
 import { UserError } from "../../shared/errors.js";
 
 type FakeModule = {
@@ -11,8 +18,6 @@ type Method = (...args: unknown[]) => unknown;
 
 // Internals rather than modules of fake data.
 const IGNORED_MODULES = new Set(["fakerCore"]);
-
-class FakeError extends UserError {}
 
 class Fake {
     // Calls a faker method by its path, like person.fullName, and formats what it returns as
@@ -30,7 +35,7 @@ class Fake {
         }
         if (methodName == null || !isEmpty(rest)) {
             throw new FakeError(
-                `Name a method of ${moduleName}, like ${moduleName}.${module.methods[0]}`
+                `Name a method of ${moduleName}, like ${moduleName}.${first(module.methods)}`
             );
         }
         if (!module.methods.includes(methodName)) {
@@ -56,19 +61,23 @@ class Fake {
 
     // faker's modules and their methods, in alphabetical order.
     static modules(): FakeModule[] {
-        return Object.entries(faker as unknown as Record<string, unknown>)
-            .filter(
-                ([name, module]) =>
-                    !IGNORED_MODULES.has(name) && isObjectLike(module)
-            )
-            .map(([name, module]) => ({
-                methods: sortBy(functions(module)),
-                name,
-            }))
-            .filter(({ methods }) => !isEmpty(methods))
-            .sort((a, b) => a.name.localeCompare(b.name));
+        return sortBy(
+            Object.entries(faker as unknown as Record<string, unknown>)
+                .filter(
+                    ([name, module]) =>
+                        !IGNORED_MODULES.has(name) && isObjectLike(module)
+                )
+                .map(([name, module]) => ({
+                    methods: sortBy(functions(module)),
+                    name,
+                }))
+                .filter(({ methods }) => !isEmpty(methods)),
+            (module) => module.name.toLowerCase()
+        );
     }
 }
+
+class FakeError extends UserError {}
 
 function format(value: unknown): string {
     if (isString(value)) {

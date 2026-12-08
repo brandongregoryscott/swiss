@@ -1,3 +1,4 @@
+import { isEmpty, sortBy } from "lodash-es";
 import { glob, readFile } from "node:fs/promises";
 import path from "node:path";
 import { Text } from "../../shared/text.js";
@@ -117,7 +118,7 @@ class SshConfig {
         const directives: SshDirective[] = [];
         for (const [index, raw] of text.split(/\r?\n/).entries()) {
             const line = raw.trim();
-            if (line === "" || line.startsWith("#")) {
+            if (isEmpty(line) || line.startsWith("#")) {
                 continue;
             }
             const match = /^([A-Za-z][A-Za-z0-9]*)(?:\s*=\s*|\s+)(.*)$/.exec(
@@ -157,7 +158,7 @@ async function expandInclude(
     for await (const match of glob(expanded)) {
         matches.push(match);
     }
-    return matches.sort();
+    return sortBy(matches);
 }
 
 export type { SshConfigFile, SshDirective, SshHost };

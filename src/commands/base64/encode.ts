@@ -3,7 +3,7 @@ import { SwissCommand } from "../../shared/command.js";
 import { Input } from "../../shared/input.js";
 import { Base64 } from "../../topics/base64/base64.js";
 
-export default class Base64Encode extends SwissCommand {
+class Base64Encode extends SwissCommand {
     static override args = {
         input: Args.string({
             description:
@@ -58,3 +58,5 @@ The input is read from the argument, from stdin when it's piped in, or otherwise
         }
     }
 }
+
+export default Base64Encode;

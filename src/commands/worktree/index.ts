@@ -6,7 +6,7 @@ import { Editor } from "../../shared/editor.js";
 import { Text } from "../../shared/text.js";
 import { Worktrees } from "../../topics/worktree/worktrees.js";
 
-export default class WorktreeCommand extends SwissCommand {
+class WorktreeCommand extends SwissCommand {
     static override aliases = ["wt"];
 
     static override args = {
@@ -61,3 +61,5 @@ To remove one and check its branch out in the main worktree, use \`<%= config.bi
         });
     }
 }
+
+export default WorktreeCommand;

@@ -1,3 +1,4 @@
+import { sortBy } from "lodash-es";
 import { execFileSync } from "node:child_process";
 import {
     mkdirSync,
@@ -132,9 +133,10 @@ async function count(
     options?: Parameters<typeof Loc.count>[1]
 ): Promise<Array<[string, number]>> {
     const files = await Loc.count(root, options);
-    return files
-        .map((file): [string, number] => [file.path, file.lines])
-        .sort(([a], [b]) => a.localeCompare(b));
+    return sortBy(
+        files.map((file): [string, number] => [file.path, file.lines]),
+        ([filePath]) => filePath.toLowerCase()
+    );
 }
 
 function write(file: string, contents: string): void {

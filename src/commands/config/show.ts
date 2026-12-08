@@ -4,7 +4,7 @@ import path from "node:path";
 import { SwissCommand } from "../../shared/command.js";
 import { ConfigFile } from "../../shared/config/config.js";
 
-export default class ConfigShow extends SwissCommand {
+class ConfigShow extends SwissCommand {
     static override description = `Print the path and contents of the config file.
 
 The file is ${ConfigFile.DISPLAY_PATH}. It's shown as written, so settings left out are at their defaults. The path goes to stderr, so stdout can be piped to jq.`;
@@ -43,3 +43,5 @@ The file is ${ConfigFile.DISPLAY_PATH}. It's shown as written, so settings left 
         this.log(JSON.stringify(config.sections, null, 2));
     }
 }
+
+export default ConfigShow;

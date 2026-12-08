@@ -10,7 +10,7 @@ import {
     startOfWeek,
     startOfYear,
 } from "date-fns";
-import { compact, isEmpty, last, max, maxBy, sum } from "lodash-es";
+import { compact, first, isEmpty, last, max, maxBy, sum } from "lodash-es";
 import type { Style } from "../../shared/text.js";
 import type { LocOptions } from "./loc.js";
 import { Git } from "../../shared/git/git.js";
@@ -75,8 +75,8 @@ const INTERVALS: Record<
 
 class LocHistory {
     // The smallest interval that keeps the chart to a screenful of rows.
-    static autoInterval(first: Date, latest: Date): LocInterval {
-        const days = differenceInCalendarDays(latest, first) + 1;
+    static autoInterval(earliest: Date, latest: Date): LocInterval {
+        const days = differenceInCalendarDays(latest, earliest) + 1;
         return (
             LOC_INTERVALS.find(
                 (interval) =>
@@ -97,7 +97,7 @@ class LocHistory {
         let lines = 0;
         let previous = 0;
         for (
-            let bucketStart = start(points[0]!.date);
+            let bucketStart = start(first(points)!.date);
             bucketStart <= end;
             bucketStart = add(bucketStart, 1)
         ) {
@@ -208,7 +208,7 @@ class LocHistory {
                 lines += after - before;
             }
             points.push({
-                date: new Date(Number(commit.fields[0]) * 1000),
+                date: new Date(Number(first(commit.fields)) * 1000),
                 lines,
                 sha: commit.sha,
             });
