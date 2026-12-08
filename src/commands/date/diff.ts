@@ -4,7 +4,7 @@ import { SwissCommand } from "../../shared/command.js";
 import { Dates } from "../../shared/dates/dates.js";
 import { DATE_FLAGS } from "../../shared/dates/flags.js";
 
-export default class DateDiff extends SwissCommand {
+class DateDiff extends SwissCommand {
     // oclif reads positional args in the order they're declared.
     /* eslint-disable perfectionist/sort-objects */
     static override args = {
@@ -83,3 +83,5 @@ A month is a calendar month. Totals have up to two decimal places, and everythin
         }
     }
 }
+
+export default DateDiff;

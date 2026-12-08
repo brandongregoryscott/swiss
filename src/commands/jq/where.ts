@@ -3,7 +3,7 @@ import { JQ_ARRAY_ARG, JQ_FILE_ARG, JQ_FLAGS } from "../../topics/jq/flags.js";
 import { JqRecipeCommand } from "../../topics/jq/recipe-command.js";
 import { JqRecipes } from "../../topics/jq/recipes.js";
 
-export default class JqWhere extends JqRecipeCommand {
+class JqWhere extends JqRecipeCommand {
     // oclif reads positional args in the order they're declared.
 
     static override args = {
@@ -47,3 +47,5 @@ The filter it runs goes to stderr, so it can be reused with \`<%= config.bin %> 
         });
     }
 }
+
+export default JqWhere;

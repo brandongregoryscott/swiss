@@ -1,3 +1,4 @@
+import { sortBy } from "lodash-es";
 import * as fs from "node:fs/promises";
 import { tmpdir } from "node:os";
 import path from "node:path";
@@ -154,7 +155,7 @@ describe("sample files and batch renames", () => {
         expect(await fs.readFile(file("one-shot 1.wav"), "utf8")).toBe(
             "second audio"
         );
-        expect((await fs.readdir(directory)).sort()).toEqual([
+        expect(sortBy(await fs.readdir(directory))).toEqual([
             "one-shot 1.wav",
             "phrase 1.wav",
         ]);
@@ -189,9 +190,6 @@ describe("sample files and batch renames", () => {
         ).rejects.toThrow("Nothing renamed");
         expect(await fs.readFile(file("1.wav"), "utf8")).toBe("first");
         expect(await fs.readFile(file("2.wav"), "utf8")).toBe("second");
-        expect((await fs.readdir(directory)).sort()).toEqual([
-            "1.wav",
-            "2.wav",
-        ]);
+        expect(sortBy(await fs.readdir(directory))).toEqual(["1.wav", "2.wav"]);
     });
 });

@@ -1,3 +1,4 @@
+import { isEmpty } from "lodash-es";
 import { randomUUID } from "node:crypto";
 import { stat } from "node:fs/promises";
 import path from "node:path";
@@ -23,7 +24,7 @@ const OPERATIONS = [
 
 class GitSquash {
     static async run(options: SquashOptions): Promise<string> {
-        if (options.message.trim() === "") {
+        if (isEmpty(options.message.trim())) {
             throw new UserError("Give a nonempty commit message.");
         }
         const cwd = options.cwd ?? process.cwd();
@@ -36,7 +37,7 @@ class GitSquash {
             ["symbolic-ref", "--quiet", "--short", "HEAD"],
             [1]
         );
-        if (branch === "") {
+        if (isEmpty(branch)) {
             throw new UserError(
                 "Check out a branch before squashing; HEAD is detached."
             );
@@ -53,12 +54,14 @@ class GitSquash {
             }
         }
         if (
-            (await git([
-                "status",
-                "--porcelain",
-                "--untracked-files=normal",
-                "--ignore-submodules=none",
-            ])) !== ""
+            !isEmpty(
+                await git([
+                    "status",
+                    "--porcelain",
+                    "--untracked-files=normal",
+                    "--ignore-submodules=none",
+                ])
+            )
         ) {
             throw new UserError(
                 "Commit or stash staged, unstaged and untracked changes before squashing."
@@ -75,18 +78,20 @@ class GitSquash {
                 ],
                 [1]
             );
-            if (base === "") {
+            if (isEmpty(base)) {
                 for (const name of ["main", "master"]) {
                     if (
-                        (await git(
-                            [
-                                "rev-parse",
-                                "--verify",
-                                "--quiet",
-                                `refs/heads/${name}`,
-                            ],
-                            [1]
-                        )) !== ""
+                        !isEmpty(
+                            await git(
+                                [
+                                    "rev-parse",
+                                    "--verify",
+                                    "--quiet",
+                                    `refs/heads/${name}`,
+                                ],
+                                [1]
+                            )
+                        )
                     ) {
                         base = name;
                         break;
@@ -94,7 +99,7 @@ class GitSquash {
                 }
             }
         }
-        if (base == null || base === "") {
+        if (base == null || isEmpty(base)) {
             throw new UserError(
                 "Cannot determine the default branch; use --from BRANCH."
             );
@@ -125,13 +130,9 @@ class GitSquash {
             );
         }
         if (
-            (await git([
-                "diff",
-                "--name-only",
-                baseCommit,
-                headCommit,
-                "--",
-            ])) === ""
+            isEmpty(
+                await git(["diff", "--name-only", baseCommit, headCommit, "--"])
+            )
         ) {
             throw new UserError(`No net changes to commit since ${base}.`);
         }

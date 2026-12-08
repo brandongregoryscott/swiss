@@ -3,7 +3,7 @@ import { REMOVE_FLAGS, SwissCommand } from "../../shared/command.js";
 import { UserError } from "../../shared/errors.js";
 import { Exec } from "../../shared/exec.js";
 
-export default class DockerPrune extends SwissCommand {
+class DockerPrune extends SwissCommand {
     static override args = {
         target: Args.string({
             default: "system",
@@ -112,3 +112,5 @@ Shows disk usage, cleanup scope and the Docker command before asking for consent
         await Exec.interactive("docker", command);
     }
 }
+
+export default DockerPrune;

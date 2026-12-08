@@ -4,7 +4,7 @@ import { SwissCommand } from "../../shared/command.js";
 import { Text } from "../../shared/text.js";
 import { Cron } from "../../topics/cron/cron.js";
 
-export default class CronExamples extends SwissCommand {
+class CronExamples extends SwissCommand {
     static override args = {
         search: Args.string({
             description:
@@ -46,3 +46,5 @@ Each pattern is shown with what it does. To see when one runs next, or to check 
         }
     }
 }
+
+export default CronExamples;

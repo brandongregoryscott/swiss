@@ -1,3 +1,4 @@
+import { first } from "lodash-es";
 import { afterEach, describe, expect, it } from "vitest";
 import { Concurrency } from "./concurrency.js";
 
@@ -37,7 +38,7 @@ describe("Concurrency", () => {
                 return wait;
             });
 
-            expect(await pending[0]).toBe(30);
+            expect(await first(pending)).toBe(30);
             await expect(pending[1]).rejects.toThrow(TypeError);
             expect(unhandled).toEqual([]);
         });

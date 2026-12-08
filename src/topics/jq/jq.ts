@@ -1,9 +1,8 @@
 import { raw } from "jq-wasm";
+import { isEmpty } from "lodash-es";
 import { UserError } from "../../shared/errors.js";
 import { Input } from "../../shared/input.js";
 import { JsonPaths } from "./json-paths.js";
-
-class JqError extends UserError {}
 
 type JqOptions = {
     // Print each result on one line (-c).
@@ -50,6 +49,8 @@ class Jq {
     }
 }
 
+class JqError extends UserError {}
+
 // jq prefixes every message with "jq: ", says where in stdin a runtime error happened (always
 // stdin here, even for a file), and adds a count of compile errors, none of which help.
 function describeError(stderr: string, exitCode: number): string {
@@ -63,7 +64,7 @@ function describeError(stderr: string, exitCode: number): string {
         )
         .join("\n")
         .trim();
-    return message === "" ? `jq exited with code ${exitCode}` : message;
+    return isEmpty(message) ? `jq exited with code ${exitCode}` : message;
 }
 
 export type { JqOptions };

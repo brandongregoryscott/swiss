@@ -1,4 +1,5 @@
 import { Args, Flags } from "@oclif/core";
+import { first } from "lodash-es";
 import { DeployConfigSection } from "../../shared/config/deploy-config.js";
 import {
     DeployCommand,
@@ -7,7 +8,7 @@ import {
 } from "../../topics/deploy/command.js";
 import { DeployError, Deploys } from "../../topics/deploy/deploys.js";
 
-export default class DeployBranch extends DeployCommand {
+class DeployBranch extends DeployCommand {
     static override args = {
         branch: Args.string({
             description: "The branch to deploy",
@@ -57,7 +58,7 @@ ${DeployConfigSection.HELP}`;
         }
         const repo =
             flags.repo == null
-                ? config.repos[0]!
+                ? first(config.repos)!
                 : config.repos.find((each) => each.name === flags.repo);
         if (repo == null) {
             throw new DeployError(
@@ -81,3 +82,5 @@ ${DeployConfigSection.HELP}`;
         await this.waitForTilt([repo], since, limit);
     }
 }
+
+export default DeployBranch;

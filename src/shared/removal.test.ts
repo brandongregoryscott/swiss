@@ -1,5 +1,6 @@
 import type { Errors } from "@oclif/core";
 import { Config } from "@oclif/core";
+import { first } from "lodash-es";
 import path from "node:path";
 import { beforeEach, describe, expect, it } from "vitest";
 import type { RemovalPlan } from "./removal.js";
@@ -7,6 +8,13 @@ import type { Terminal } from "./terminal.js";
 import { SwissCommand } from "./command.js";
 import { ScriptedPrompts } from "./scripted-prompts.js";
 import { Terminal as RealTerminal } from "./terminal.js";
+
+type RunOptions = {
+    answers?: unknown[];
+    interactive?: boolean;
+    names?: string[];
+    yes?: boolean;
+};
 
 // The repo, so oclif reads swiss's config rather than looking for one in its own package.
 const ROOT = path.join(import.meta.dirname, "../..");
@@ -80,13 +88,6 @@ class RemoveThings extends SwissCommand {
     }
 }
 
-type RunOptions = {
-    answers?: unknown[];
-    interactive?: boolean;
-    names?: string[];
-    yes?: boolean;
-};
-
 async function run(options: RunOptions = {}): Promise<{
     command: RemoveThings;
     exit: number;
@@ -134,7 +135,7 @@ describe("removing things", () => {
             "Removed 2 things",
             "Run `forget a b`",
         ]);
-        expect(prompts.shown[0]).toMatchObject({
+        expect(first(prompts.shown)).toMatchObject({
             initialValue: false,
             message: "Remove 2 things?",
         });
@@ -192,9 +193,9 @@ describe("removing things", () => {
             answers: [["a", "c"], true],
         });
 
-        expect(prompts.shown[0]!.message).toMatch(/^Pick things to remove/);
+        expect(first(prompts.shown)!.message).toMatch(/^Pick things to remove/);
         expect(
-            prompts.shown[0]!.options!.map((option) => option.label)
+            first(prompts.shown)!.options!.map((option) => option.label)
         ).toEqual(["a", "b", "c"]);
         expect([...things]).toEqual(["b"]);
         expect(exit).toBe(0);

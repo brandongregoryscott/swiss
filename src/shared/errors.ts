@@ -1,3 +1,9 @@
+// A step that failed for a reason outside swiss, recorded for its item, like one repo of many.
+type Failure = {
+    reason: string;
+    status: "error";
+};
+
 // An error whose message is meant for the person running the command, like a bad argument or a
 // missing tool, rather than a bug. Commands print its message instead of a stack trace.
 class UserError extends Error {}
@@ -20,12 +26,6 @@ function nullIfMissing(error: unknown): null {
     }
     throw error;
 }
-
-// A step that failed for a reason outside swiss, recorded for its item, like one repo of many.
-type Failure = {
-    reason: string;
-    status: "error";
-};
 
 // Runs work, turning an external failure into a Failure, so one item failing doesn't stop the
 // rest. Bugs still throw.

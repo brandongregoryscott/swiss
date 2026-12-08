@@ -16,7 +16,7 @@ type JsonEntry = {
     tilt: string;
 };
 
-export default class DeployStatus extends SwissCommand {
+class DeployStatus extends SwissCommand {
     static override description = `Show what each deploy checkout is running, and whether its source has changed since.
 
 STATUS is "up to date" when the checkout still matches what it was deployed from: a worktree's files, uncommitted ones included, or a branch's commit as of the last fetch. "worktree changed" or "branch moved on" means deploying it again would change what's running. "changed outside swiss" means the checkout was moved by something else, so where its commit came from isn't known.
@@ -122,3 +122,5 @@ function toJson(
         tilt: tiltOf(status, resources),
     };
 }
+
+export default DeployStatus;

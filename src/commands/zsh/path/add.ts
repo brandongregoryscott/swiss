@@ -7,7 +7,7 @@ import { Text } from "../../../shared/text.js";
 import { zshFileFlag } from "../../../topics/zsh/flags.js";
 import { ZshStartup } from "../../../topics/zsh/startup.js";
 
-export default class ZshPathAdd extends SwissCommand {
+class ZshPathAdd extends SwissCommand {
     static override description = `Add directories to PATH in your zsh startup files.
 
 Each directory gets its own line, like export PATH="$HOME/.local/bin:$PATH", using $HOME for directories in your home directory. They go at the front of PATH, so commands in them win over ones with the same name elsewhere, unless you pass --append.
@@ -74,3 +74,5 @@ ${ZshStartup.FILES_HELP}`;
         }
     }
 }
+
+export default ZshPathAdd;

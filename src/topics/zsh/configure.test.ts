@@ -1,3 +1,4 @@
+import { first } from "lodash-es";
 import { mkdtempSync, readFileSync, rmSync, writeFileSync } from "node:fs";
 import { tmpdir } from "node:os";
 import path from "node:path";
@@ -60,7 +61,7 @@ describe("configure zsh", () => {
                 ["GOPATH", "$HOME/go"],
             ])
         );
-        expect(reloaded.pathAdditions()[0]?.expanded).toBe(
+        expect(first(reloaded.pathAdditions())?.expanded).toBe(
             path.join(home, "go/bin")
         );
         expect(readFileSync(path.join(home, ".zshrc"), "utf8")).toContain(

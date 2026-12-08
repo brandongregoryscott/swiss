@@ -1,4 +1,4 @@
-import { uniq } from "lodash-es";
+import { isEmpty, uniq } from "lodash-es";
 import { DeployConfigSection } from "../../shared/config/deploy-config.js";
 import {
     DeployCommand,
@@ -7,7 +7,7 @@ import {
 } from "../../topics/deploy/command.js";
 import { Deploys } from "../../topics/deploy/deploys.js";
 
-export default class DeployUse extends DeployCommand {
+class DeployUse extends DeployCommand {
     static override description = `Deploy worktrees to their repos' deploy checkouts, uncommitted changes and untracked files included.
 
 A deploy checkout is a fixed worktree of a repo that a long-running dev environment, like Tilt or docker compose watch, is pointed at once. Deploying moves it onto other code, which the environment picks up like any other edit, so its config never changes when you switch what's running.
@@ -49,7 +49,7 @@ ${DeployConfigSection.HELP}`;
 
         const targets = await Deploys.planUse(
             config.repos,
-            dirs.length === 0 ? ["."] : dirs
+            isEmpty(dirs) ? ["."] : dirs
         );
         await Deploys.requireCopies(targets.map((target) => target.repo));
 
@@ -68,3 +68,5 @@ ${DeployConfigSection.HELP}`;
         );
     }
 }
+
+export default DeployUse;

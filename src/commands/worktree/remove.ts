@@ -1,5 +1,5 @@
 import { Flags } from "@oclif/core";
-import { compact, isEmpty, uniq } from "lodash-es";
+import { compact, first, isEmpty, uniq } from "lodash-es";
 import type {
     WorktreeInfo,
     WorktreeRemovalPlan,
@@ -12,7 +12,7 @@ import {
 import { Text } from "../../shared/text.js";
 import { WorktreeError, Worktrees } from "../../topics/worktree/worktrees.js";
 
-export default class WorktreeRemove extends SwissCommand {
+class WorktreeRemove extends SwissCommand {
     static override aliases = ["worktree:rm", "wt:remove", "wt:rm"];
 
     static override cancelled = "Nothing removed";
@@ -95,7 +95,7 @@ If you're in a worktree being removed, cd out of it afterwards.`;
         await this.removeItems<WorktreeInfo>({
             afterwards: (items) =>
                 plan?.checkout === true
-                    ? `Then checks out ${Worktrees.branchName(items[0]!)} in ${Text.displayPath(main.path)}`
+                    ? `Then checks out ${Worktrees.branchName(first(items)!)} in ${Text.displayPath(main.path)}`
                     : null,
             choices: async () =>
                 worktrees
@@ -110,7 +110,7 @@ If you're in a worktree being removed, cd out of it afterwards.`;
             hint: (removed) => {
                 const notes = compact([
                     plan?.checkout === true &&
-                        `Checked out ${Worktrees.branchName(removed[0]!)} in ${Text.displayPath(main.path)}`,
+                        `Checked out ${Worktrees.branchName(first(removed)!)} in ${Text.displayPath(main.path)}`,
                     removed.some(
                         (worktree) => worktree.path === current?.path
                     ) &&
@@ -142,3 +142,5 @@ If you're in a worktree being removed, cd out of it afterwards.`;
         });
     }
 }
+
+export default WorktreeRemove;

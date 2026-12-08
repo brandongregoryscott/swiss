@@ -2,7 +2,7 @@ import { SwissCommand } from "../../../shared/command.js";
 import { zshFileFlag } from "../../../topics/zsh/flags.js";
 import { ZshStartup } from "../../../topics/zsh/startup.js";
 
-export default class ZshAliasSet extends SwissCommand {
+class ZshAliasSet extends SwissCommand {
     static override description = `Add an alias to your zsh startup files, or change one.
 
 Everything after NAME is the command, joined with spaces, so quoting it is optional. An alias that's already defined is changed where it is, keeping the rest of the file as it is. A new one goes in the file that has the most aliases already, after the last of them, unless --file says otherwise.
@@ -62,3 +62,5 @@ ${ZshStartup.FILES_HELP}`;
         this.log(this.style("dim", ZshStartup.reloadHint(written)));
     }
 }
+
+export default ZshAliasSet;

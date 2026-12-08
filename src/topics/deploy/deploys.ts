@@ -57,8 +57,6 @@ type WorktreeSnapshot = {
     uncommitted: boolean;
 };
 
-class DeployError extends UserError {}
-
 const LOCK_REASON = "swiss deploy checkout";
 
 class Deploys {
@@ -106,7 +104,7 @@ class Deploys {
             "--short",
             "refs/remotes/origin/HEAD"
         );
-        if (originHead !== "") {
+        if (!isEmpty(originHead)) {
             return originHead.replace(/^origin\//, "");
         }
         for (const branch of ["main", "master"]) {
@@ -145,7 +143,7 @@ class Deploys {
         return record(dataDir, target.repo, {
             commit,
             source: {
-                branch: branch === "" ? null : branch,
+                branch: isEmpty(branch) ? null : branch,
                 kind: "worktree",
                 path: target.worktree,
                 uncommitted: snapshot.uncommitted,
@@ -307,6 +305,8 @@ class Deploys {
     }
 }
 
+class DeployError extends UserError {}
+
 async function checkout(repo: DeployRepo, ref: string): Promise<string> {
     if (await Files.exists(repo.checkout)) {
         await requireCheckoutOf(repo);
@@ -372,7 +372,7 @@ async function fetchOrigin(repo: DeployRepo, pull: boolean): Promise<void> {
         "get-url",
         "origin"
     );
-    if (origin === "") {
+    if (isEmpty(origin)) {
         return;
     }
     try {
@@ -395,7 +395,7 @@ async function freshness(repo: DeployRepo, deploy: Deploy): Promise<string> {
             "--quiet",
             source.ref
         );
-        if (current === "") {
+        if (isEmpty(current)) {
             return "branch deleted";
         }
         return current === deploy.commit ? "up to date" : "branch moved on";

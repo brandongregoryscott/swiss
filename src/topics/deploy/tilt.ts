@@ -1,4 +1,4 @@
-import { compact, isEmpty, max } from "lodash-es";
+import { compact, first, isEmpty, max } from "lodash-es";
 import { setTimeout as sleep } from "node:timers/promises";
 import { CommandError, Exec } from "../../shared/exec.js";
 import { Files } from "../../shared/files.js";
@@ -91,6 +91,12 @@ type TiltObject = {
     };
 };
 
+type ActivityOfParams = {
+    now: Date;
+    resource: TiltResource;
+    since: Date;
+};
+
 const AUTO_TRIGGER_MODES = [0, 1];
 
 const NOTICE_MS = 5000;
@@ -131,7 +137,7 @@ class Tilt {
         if (error == null) {
             return `${resource.name} rebuilt, then failed at runtime`;
         }
-        const line = error.split("\n").find((each) => each.trim() !== "");
+        const line = error.split("\n").find((each) => !isEmpty(each.trim()));
         return `${resource.name} failed to build: ${line?.trim() ?? "no error given"}`;
     }
 
@@ -148,7 +154,7 @@ class Tilt {
                         watch.metadata?.annotations?.[RESOURCE_ANNOTATION] ===
                         name
                 );
-                const lastBuild = status.buildHistory?.[0];
+                const lastBuild = first(status.buildHistory);
                 const lastEventTime = max(
                     compact(
                         resourceWatches.map(
@@ -178,12 +184,9 @@ class Tilt {
             });
     }
 
-    static progress({
-        noticeBy,
-        now,
-        resources,
-        since,
-    }: TiltProgressOptions): TiltProgress {
+    static progress(options: TiltProgressOptions): TiltProgress {
+        const { noticeBy, now, resources, since } = options;
+
         const noticeDeadline =
             noticeBy ?? new Date(since.getTime() + NOTICE_MS);
         const activity = resources.flatMap((resource) => {
@@ -286,15 +289,9 @@ class Tilt {
     }
 }
 
-function activityOf({
-    now,
-    resource,
-    since,
-}: {
-    now: Date;
-    resource: TiltResource;
-    since: Date;
-}): null | TiltActivity {
+function activityOf(options: ActivityOfParams): null | TiltActivity {
+    const { now, resource, since } = options;
+
     const state = stateOf(resource);
     if (state === "building" || state === "queued") {
         return state;

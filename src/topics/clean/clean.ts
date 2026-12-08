@@ -1,24 +1,10 @@
-import { chunk, compact, flatten, groupBy, sortBy } from "lodash-es";
+import { chunk, compact, flatten, groupBy, isEmpty, sortBy } from "lodash-es";
 import { readdir, rm } from "node:fs/promises";
 import path from "node:path";
 import { Concurrency } from "../../shared/concurrency.js";
 import { settle } from "../../shared/errors.js";
 import { Exec } from "../../shared/exec.js";
 import { Git } from "../../shared/git/git.js";
-
-// Directories of installed dependencies and build output, which can be recreated.
-const CLEAN_NAMES = [
-    ".next",
-    ".nuxt",
-    ".parcel-cache",
-    ".svelte-kit",
-    ".turbo",
-    "build",
-    "coverage",
-    "dist",
-    "node_modules",
-    "out",
-];
 
 // Directories found in a git repo are only cleaned when they're ignored.
 type CleanTarget = {
@@ -33,6 +19,20 @@ type RemoveOutcome =
 
 // A directory with a matching name, and the root of the git repo it's in, if any.
 type Candidate = { path: string; repo: null | string };
+
+// Directories of installed dependencies and build output, which can be recreated.
+const CLEAN_NAMES = [
+    ".next",
+    ".nuxt",
+    ".parcel-cache",
+    ".svelte-kit",
+    ".turbo",
+    "build",
+    "coverage",
+    "dist",
+    "node_modules",
+    "out",
+];
 
 // Paths passed to each git check-ignore, to stay under the argument length limit.
 const CHECK_IGNORE_BATCH = 200;
@@ -56,7 +56,7 @@ class Cleanup {
                 groupBy(candidates, (candidate) => candidate.repo ?? "")
             ).map(([repo, group]) => {
                 const paths = group.map((candidate) => candidate.path);
-                return repo === "" ? paths : ignoredPaths(repo, paths);
+                return isEmpty(repo) ? paths : ignoredPaths(repo, paths);
             })
         );
         return sortBy(flatten(kept));

@@ -1,4 +1,4 @@
-import { isEmpty, times } from "lodash-es";
+import { isEmpty, range, times } from "lodash-es";
 import { UserError } from "../../shared/errors.js";
 
 type Alignment = "center" | "left" | "none" | "right";
@@ -14,8 +14,6 @@ type Table = {
 const MIN_WIDTH = 3;
 
 const DELIMITER_ROW = /^\|?\s*:?-+:?\s*(\|\s*:?-+:?\s*)*\|?$/;
-
-class MarkdownTableError extends UserError {}
 
 class MarkdownTable {
     // A table with columns columns, and rows rows under the header.
@@ -54,7 +52,7 @@ class MarkdownTable {
     }
 
     static isEmpty(table: Table): boolean {
-        return table.rows.every((row) => row.every((cell) => cell === ""));
+        return table.rows.every((row) => row.every((cell) => isEmpty(cell)));
     }
 
     // Gives every row a cell for each column, and every column an alignment, with at least a
@@ -67,15 +65,11 @@ class MarkdownTable {
         );
         const rows = isEmpty(table.rows) ? [[]] : table.rows;
         return {
-            alignments: Array.from(
-                { length: columns },
-                (_, column) => table.alignments[column] ?? "none"
+            alignments: range(columns).map(
+                (column) => table.alignments[column] ?? "none"
             ),
             rows: rows.map((row) =>
-                Array.from(
-                    { length: columns },
-                    (_, column) => row[column] ?? ""
-                )
+                range(columns).map((column) => row[column] ?? "")
             ),
         };
     }
@@ -85,7 +79,7 @@ class MarkdownTable {
     // CSV.
     static parse(text: string): Table {
         const normalized = text.replace(/\r\n?/g, "\n");
-        if (normalized.trim() === "") {
+        if (isEmpty(normalized.trim())) {
             throw new MarkdownTableError("There's no table in the input");
         }
         const table =
@@ -94,6 +88,8 @@ class MarkdownTable {
         return MarkdownTable.normalize(table);
     }
 }
+
+class MarkdownTableError extends UserError {}
 
 function alignmentOf(cell: string): Alignment {
     const trimmed = cell.trim();
@@ -172,7 +168,7 @@ function parseDelimited(text: string, separator: string): Table {
             } else {
                 cell += char;
             }
-        } else if (char === '"' && cell === "") {
+        } else if (char === '"' && isEmpty(cell)) {
             quoted = true;
         } else if (char === separator) {
             row.push(cell);
@@ -191,7 +187,7 @@ function parseDelimited(text: string, separator: string): Table {
     return {
         alignments: [],
         rows: rows
-            .filter((cells) => cells.some((value) => value.trim() !== ""))
+            .filter((cells) => cells.some((value) => !isEmpty(value.trim())))
             .map((cells) => cells.map((value) => value.trim())),
     };
 }

@@ -71,7 +71,7 @@ Ignore globs match the whole repo name, ignoring case: * matches any run of char
         section.rejectUnknownKeys(Object.keys(OrgConfigSection.TEMPLATE));
 
         const name = section.string("name");
-        if (name == null || name === "") {
+        if (name == null || isEmpty(name)) {
             throw section.error("name", "must be set to a GitHub org");
         }
 

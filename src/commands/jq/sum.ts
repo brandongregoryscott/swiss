@@ -3,7 +3,7 @@ import { JQ_ARRAY_ARG, JQ_FILE_ARG, JQ_FLAGS } from "../../topics/jq/flags.js";
 import { JqRecipeCommand } from "../../topics/jq/recipe-command.js";
 import { JqRecipes } from "../../topics/jq/recipes.js";
 
-export default class JqSum extends JqRecipeCommand {
+class JqSum extends JqRecipeCommand {
     // oclif reads positional args in the order they're declared.
 
     static override args = {
@@ -39,3 +39,5 @@ Elements without the field are skipped. The field is a dotted name, like price.a
         });
     }
 }
+
+export default JqSum;

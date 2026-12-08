@@ -8,8 +8,6 @@ import { Exec } from "../../shared/exec.js";
 import { Text } from "../../shared/text.js";
 import { ZshSyntax } from "./syntax.js";
 
-class ZshError extends UserError {}
-
 type ZshFile = {
     display: string;
     doc: ZshDocument;
@@ -236,7 +234,7 @@ class ZshFiles {
     static async write(file: ZshFile, doc: ZshDocument): Promise<ZshFile> {
         const before = ZshSyntax.serialize(file.doc);
         const validBefore =
-            before === "" || (await syntaxError(file.path)) == null;
+            isEmpty(before) || (await syntaxError(file.path)) == null;
         await writeFile(file.path, ZshSyntax.serialize(doc));
         const error = validBefore ? await syntaxError(file.path) : null;
         if (error != null) {
@@ -259,6 +257,8 @@ class ZshFiles {
     }
 }
 
+class ZshError extends UserError {}
+
 class ZshEdit {
     // Adds text as a new line after the last top-level statement of kind, so it's grouped with
     // the others, or at the end of the file when there aren't any.
@@ -266,7 +266,7 @@ class ZshEdit {
         const previous = last(topLevel(file, kind));
         const lines = [...file.doc.lines];
         if (previous == null) {
-            if (!isEmpty(lines) && last(lines)!.trim() !== "") {
+            if (!isEmpty(lines) && !isEmpty(last(lines)!.trim())) {
                 lines.push("");
             }
             lines.push(text);

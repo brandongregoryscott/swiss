@@ -1,10 +1,9 @@
+import { first, isEmpty } from "lodash-es";
 import { stat } from "node:fs/promises";
 import { homedir } from "node:os";
 import path from "node:path";
 import { nullIfMissing, UserError } from "./errors.js";
 import { Text } from "./text.js";
-
-class FileError extends UserError {}
 
 class Files {
     static ancestors(rootDir: string, fromDir: string): string[] {
@@ -13,7 +12,7 @@ class Files {
         for (;;) {
             dirs.push(dir);
             const parent = path.dirname(dir);
-            if (path.relative(rootDir, dir) === "" || parent === dir) {
+            if (isEmpty(path.relative(rootDir, dir)) || parent === dir) {
                 return dirs;
             }
             dir = parent;
@@ -44,8 +43,9 @@ class Files {
     static isInside(dir: string, file: string): boolean {
         const relative = path.relative(dir, file);
         return (
-            relative === "" ||
-            (relative.split(path.sep)[0] !== ".." && !path.isAbsolute(relative))
+            isEmpty(relative) ||
+            (first(relative.split(path.sep)) !== ".." &&
+                !path.isAbsolute(relative))
         );
     }
 
@@ -64,5 +64,7 @@ class Files {
         }
     }
 }
+
+class FileError extends UserError {}
 
 export { FileError, Files };

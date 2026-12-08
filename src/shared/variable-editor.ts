@@ -2,16 +2,6 @@ import type { Prompts, Terminal } from "./terminal.js";
 import { EnvFile } from "./env-files.js";
 import { UserError } from "./errors.js";
 
-// A variable as the editor lists it.
-type EditableVariable = {
-    // Where it's set, like ~/.zshrc:3, shown when it's picked.
-    location?: string;
-    name: string;
-    // Why it can't be changed, when it can't.
-    readOnly?: string;
-    value: string;
-};
-
 // Where the variables come from, like an env file or the zsh startup files. Changes are kept until
 // save(), and ones that can't be made throw a UserError, which the editor shows before carrying on.
 type VariableStore = {
@@ -34,6 +24,16 @@ type VariableStore = {
 type EditorOptions = {
     // Show values in the list instead of hiding them.
     reveal: boolean;
+};
+
+// A variable as the editor lists it.
+type EditableVariable = {
+    // Where it's set, like ~/.zshrc:3, shown when it's picked.
+    location?: string;
+    name: string;
+    // Why it can't be changed, when it can't.
+    readOnly?: string;
+    value: string;
 };
 
 // A variable's name, or one of the other choices. Those can't be variable names, so they can't clash.

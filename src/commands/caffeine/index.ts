@@ -6,7 +6,7 @@ import { once } from "node:events";
 import { SwissCommand } from "../../shared/command.js";
 import { Dates } from "../../shared/dates/dates.js";
 
-export default class Caffeine extends SwissCommand {
+class Caffeine extends SwissCommand {
     static override args = {
         duration: Args.string({
             description:
@@ -91,3 +91,5 @@ function isRunning(pid: number): boolean {
         return (error as NodeJS.ErrnoException).code === "EPERM";
     }
 }
+
+export default Caffeine;

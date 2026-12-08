@@ -13,7 +13,7 @@ const DEFAULT_PORT = 8080;
 // How many ports after the default to try when it's in use.
 const PORT_TRIES = 20;
 
-export default class Serve extends SwissCommand {
+class Serve extends SwissCommand {
     static override args = {
         dir: Args.string({
             default: ".",
@@ -192,3 +192,5 @@ Only this computer can connect unless you pass --host 0.0.0.0, which also lists 
         ].join(" ");
     }
 }
+
+export default Serve;

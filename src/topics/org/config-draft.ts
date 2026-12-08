@@ -1,4 +1,11 @@
-import { cloneDeep, isArray, isBoolean, isEqual, isString } from "lodash-es";
+import {
+    cloneDeep,
+    isArray,
+    isBoolean,
+    isEmpty,
+    isEqual,
+    isString,
+} from "lodash-es";
 import type { OrgConfig } from "../../shared/config/org-config.js";
 import { ConfigFile, ConfigSection } from "../../shared/config/config.js";
 import { OrgConfigSection } from "../../shared/config/org-config.js";
@@ -63,7 +70,7 @@ class OrgConfigDraft {
             return this.flag(setting) ? "yes" : "no";
         }
         const value = this.text(setting);
-        return value === "" ? "(not set)" : value;
+        return isEmpty(value) ? "(not set)" : value;
     }
 
     // The setting, or its default when it isn't set to true or false.
@@ -100,7 +107,7 @@ class OrgConfigDraft {
     // Sets a text setting, or removes it when value is blank, so its default applies again.
     setText(setting: TextSetting, value: string): void {
         const trimmed = value.trim();
-        if (trimmed === "") {
+        if (isEmpty(trimmed)) {
             delete this.#values[setting];
         } else {
             this.#values[setting] = trimmed;
@@ -110,7 +117,7 @@ class OrgConfigDraft {
     // The setting, or its default when it isn't set. The org has no default, so it's "" then.
     text(setting: TextSetting): string {
         const value = this.#values[setting];
-        if (isString(value) && value.trim() !== "") {
+        if (isString(value) && !isEmpty(value.trim())) {
             return value.trim();
         }
         return setting === "name" ? "" : OrgConfigSection.DEFAULTS[setting];

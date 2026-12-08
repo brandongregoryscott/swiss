@@ -108,13 +108,18 @@ const config = defineConfig([
             collation: collationPlugin,
         },
         rules: {
+            "collation/exhaustive-index": "error",
             "collation/group-exports": "error",
             "collation/no-default-export": "error",
+            "collation/no-dependency-reexports": "error",
+            "collation/no-destructured-parameter": "error",
             "collation/no-inline-export": "error",
             "collation/no-inline-object-type": "error",
+            "collation/prefer-lodash": ["error", { module: "lodash-es" }],
             "collation/prefer-native-private-syntax": "error",
             "collation/sort-dependency-list": "error",
             "collation/sort-exports": "error",
+            "collation/sort-module": "error",
         },
     },
     {

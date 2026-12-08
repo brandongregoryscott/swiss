@@ -1,3 +1,4 @@
+import { isEmpty } from "lodash-es";
 import type { SshHost } from "../../topics/ssh/config.js";
 import {
     LIST_FLAGS,
@@ -10,7 +11,7 @@ import { matchesSearch } from "../../shared/listing.js";
 import { SshConfig } from "../../topics/ssh/config.js";
 import { SshFiles } from "../../topics/ssh/files.js";
 
-export default class SshHosts extends SwissCommand {
+class SshHosts extends SwissCommand {
     static override args = {
         search: searchArg("hosts", "name, HostName or user"),
     };
@@ -54,7 +55,7 @@ When a host sets something more than once, the first one is shown, since that's 
             action: "open it in VS Code",
             choice: (host) => ({
                 hint: [address(host), location(host)]
-                    .filter((part) => part !== "")
+                    .filter((part) => !isEmpty(part))
                     .join(" · "),
                 label: host.patterns.join(" "),
             }),
@@ -81,3 +82,5 @@ When a host sets something more than once, the first one is shown, since that's 
         });
     }
 }
+
+export default SshHosts;

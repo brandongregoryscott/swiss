@@ -1,3 +1,4 @@
+import { isEmpty } from "lodash-es";
 import { spawn } from "node:child_process";
 import { CommandError, Exec } from "./exec.js";
 
@@ -77,7 +78,7 @@ function pipeTo(
             } else if (code != null) {
                 reject(
                     new CommandError(
-                        `${command} failed: ${stderr.trim() === "" ? `exit code ${code}` : stderr.trim()}`
+                        `${command} failed: ${isEmpty(stderr.trim()) ? `exit code ${code}` : stderr.trim()}`
                     )
                 );
             }

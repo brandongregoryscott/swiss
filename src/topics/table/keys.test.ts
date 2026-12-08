@@ -1,8 +1,12 @@
 import type { Key } from "node:readline";
-import { isString } from "lodash-es";
+import { first, isString } from "lodash-es";
 import { describe, expect, it } from "vitest";
 import { TableGrid } from "./grid.js";
 import { TableKeys } from "./keys.js";
+
+const TAB: Key = { name: "tab", sequence: "\t" };
+
+const ENTER: Key = { name: "return", sequence: "\r" };
 
 // A table with a header row and one empty row, being edited from its first cell.
 function editing(): TableKeys {
@@ -16,7 +20,6 @@ function editing(): TableKeys {
         })
     );
 }
-
 // Presses keys like readline reports them: a string is typed, and an object is a named key.
 function press(keys: TableKeys, ...presses: Array<Key | string>): void {
     for (const pressed of presses) {
@@ -29,9 +32,6 @@ function press(keys: TableKeys, ...presses: Array<Key | string>): void {
         }
     }
 }
-
-const TAB: Key = { name: "tab", sequence: "\t" };
-const ENTER: Key = { name: "return", sequence: "\r" };
 
 describe("TableKeys", () => {
     it("types into the selected cell, and Tab and Enter move to the next one", () => {
@@ -118,7 +118,7 @@ describe("TableKeys", () => {
         keys.press("\u0007", { name: "undefined" });
         press(keys, { name: "backspace" }, "ok", { name: "backspace" });
 
-        expect(keys.grid.table.rows[0]).toEqual(["o", ""]);
+        expect(first(keys.grid.table.rows)).toEqual(["o", ""]);
     });
 
     it("hints at every key that does something", () => {

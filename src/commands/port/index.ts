@@ -4,7 +4,7 @@ import { Browser } from "../../shared/browser.js";
 import { LIST_FLAGS, listHelp, SwissCommand } from "../../shared/command.js";
 import { Ports } from "../../topics/port/ports.js";
 
-export default class PortCommand extends SwissCommand {
+class PortCommand extends SwissCommand {
     static override args = {
         port: Args.string({
             description: "Only show what's listening on this port",
@@ -63,3 +63,5 @@ To stop one, use \`<%= config.bin %> port kill\`.`;
         });
     }
 }
+
+export default PortCommand;

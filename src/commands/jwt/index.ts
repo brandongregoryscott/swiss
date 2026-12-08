@@ -1,5 +1,5 @@
 import { Args, Flags } from "@oclif/core";
-import { isString, max } from "lodash-es";
+import { isEmpty, isString, max } from "lodash-es";
 import type { JwtStatus } from "../../shared/jwt.js";
 import type { Style } from "../../shared/text.js";
 import { SwissCommand } from "../../shared/command.js";
@@ -14,7 +14,7 @@ const STATUS_STYLES: Record<JwtStatus["status"], Style> = {
     valid: "green",
 };
 
-export default class JwtCommand extends SwissCommand {
+class JwtCommand extends SwissCommand {
     static override args = {
         token: Args.string({
             description:
@@ -102,7 +102,7 @@ The signature is not verified, so don't trust the claims for anything that matte
             ],
             [
                 "signature",
-                decoded.signature === ""
+                isEmpty(decoded.signature)
                     ? this.style("yellow", "none, the token is unsecured")
                     : `${alg}, not verified`,
             ],
@@ -114,3 +114,5 @@ The signature is not verified, so don't trust the claims for anything that matte
         }
     }
 }
+
+export default JwtCommand;

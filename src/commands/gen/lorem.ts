@@ -2,7 +2,7 @@ import { Args, Flags } from "@oclif/core";
 import { GEN_FLAGS, GenCommand, SEED_FLAG } from "../../topics/gen/command.js";
 import { Generators } from "../../topics/gen/generators.js";
 
-export default class GenLorem extends GenCommand {
+class GenLorem extends GenCommand {
     static override args = {
         unit: Args.string({
             default: "paragraphs",
@@ -48,3 +48,5 @@ Words and sentences run on in one line, and paragraphs are separated by blank li
         });
     }
 }
+
+export default GenLorem;

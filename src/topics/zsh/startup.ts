@@ -1,4 +1,4 @@
-import { groupBy, isEmpty, last, orderBy, uniq } from "lodash-es";
+import { first, groupBy, isEmpty, last, orderBy, uniq } from "lodash-es";
 import { homedir } from "node:os";
 import path from "node:path";
 import type { RemovalPlan } from "../../shared/removal.js";
@@ -94,7 +94,9 @@ class ZshStartup {
         return new ZshStartup(await ZshFiles.load(options), options);
     }
 
-    static location({ file, statement }: Located): string {
+    static location(located: Located): string {
+        const { file, statement } = located;
+
         return `${file.display}:${statement.line}`;
     }
 
@@ -228,7 +230,7 @@ class ZshStartup {
         for (const group of Object.values(
             groupBy(located, ({ file }) => file.path)
         )) {
-            const file = this.#current(group[0]!.file);
+            const file = this.#current(first(group)!.file);
             let doc = file.doc;
             // Bottom up, so the line numbers of the rest stay right.
             for (const item of orderBy(
@@ -264,27 +266,27 @@ class ZshStartup {
         for (const group of Object.values(
             groupBy(additions, (addition) => addition.file.path)
         )) {
-            const file = this.#current(group[0]!.file);
+            const file = this.#current(first(group)!.file);
             let doc = file.doc;
             // Bottom up, so the line numbers of the rest stay right.
             for (const statement of orderBy(
                 Object.values(
                     groupBy(group, (addition) => addition.statement.line)
                 ),
-                (additions) => additions[0]!.statement.line,
+                (additions) => first(additions)!.statement.line,
                 "desc"
             )) {
-                const [first] = statement;
-                assertEditable(first!);
+                const [firstAddition] = statement;
+                assertEditable(firstAddition!);
                 doc = ZshPath.remove(
                     doc,
-                    first!.statement,
+                    firstAddition!.statement,
                     new Set(
                         statement.flatMap((addition) =>
                             addition.expanded == null ? [] : [addition.expanded]
                         )
                     ),
-                    first!.scope,
+                    firstAddition!.scope,
                     this.#home
                 );
             }
@@ -313,7 +315,7 @@ class ZshStartup {
         for (const group of Object.values(
             groupBy(found, ({ file }) => file.path)
         )) {
-            const file = this.#current(group[0]!.file);
+            const file = this.#current(first(group)!.file);
             let doc = file.doc;
             // Editable statements have a line to themselves, so renaming one doesn't move another.
             for (const { statement } of group) {

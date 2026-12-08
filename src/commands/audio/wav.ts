@@ -7,7 +7,7 @@ import {
     AudioCommand,
 } from "../../topics/audio/command.js";
 
-export default class AudioWav extends AudioCommand {
+class AudioWav extends AudioCommand {
     static override description = `Convert audio files, like MP3s, to WAV.
 
 song.mp3 becomes song.wav. Lossy files like MP3s become 16-bit WAVs, and lossless ones, like FLAC and AIFF, keep their bit depth: 24-bit when they're that or more. Files that are already WAVs are skipped.
@@ -42,3 +42,5 @@ ${AUDIO_HELP}`;
         await this.process(argv, flags.yes);
     }
 }
+
+export default AudioWav;

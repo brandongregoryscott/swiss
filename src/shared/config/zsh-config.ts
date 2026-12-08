@@ -1,4 +1,4 @@
-import { isPlainObject } from "lodash-es";
+import { isPlainObject, isString } from "lodash-es";
 import type { ConfigSection } from "./config.js";
 import { ConfigFile } from "./config.js";
 
@@ -61,9 +61,7 @@ function stringMap(
     }
     if (
         !isPlainObject(value) ||
-        !Object.values(value as object).every(
-            (entry) => typeof entry === "string"
-        )
+        !Object.values(value as object).every((entry) => isString(entry))
     ) {
         throw section.error(key, "must be an object whose values are strings");
     }

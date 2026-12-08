@@ -333,8 +333,10 @@ describe("StaticServer", () => {
         it("reports each request", async () => {
             const requests: string[] = [];
             await start({
-                onRequest: ({ method, status, url }) =>
-                    requests.push(`${method} ${status} ${url}`),
+                onRequest: (request) => {
+                    const { method, status, url } = request;
+                    return requests.push(`${method} ${status} ${url}`);
+                },
             });
 
             await (await get("/missing")).text();

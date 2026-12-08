@@ -5,7 +5,7 @@ import { Input } from "../../shared/input.js";
 import { noteList } from "../../topics/note/list.js";
 import { NoteError, Notes } from "../../topics/note/notes.js";
 
-export default class NoteCommand extends SwissCommand {
+class NoteCommand extends SwissCommand {
     static override description = `Jot down a note, like a user ID or a snippet, or list the ones you've saved.
 
 With text, from the arguments, stdin or --clipboard, it's saved as a new note. Without any, your notes are listed, newest first, like \`<%= config.bin %> note list\`, which can also search them.
@@ -90,7 +90,7 @@ Notes are kept in ${Notes.DISPLAY_PATH}, outside any repo, and only you can read
         }
         if (Input.isPiped()) {
             const piped = withoutFinalNewline(await Input.piped());
-            return piped === "" ? undefined : piped;
+            return isEmpty(piped) ? undefined : piped;
         }
         return undefined;
     }
@@ -100,3 +100,5 @@ Notes are kept in ${Notes.DISPLAY_PATH}, outside any repo, and only you can read
 function withoutFinalNewline(data: Buffer): string {
     return data.toString("utf8").replace(/\r?\n$/, "");
 }
+
+export default NoteCommand;

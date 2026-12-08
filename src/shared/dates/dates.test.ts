@@ -1,3 +1,4 @@
+import { first } from "lodash-es";
 import { describe, expect, it } from "vitest";
 import type { DateOptions } from "./dates.js";
 import { DateInputError, Dates } from "./dates.js";
@@ -19,7 +20,7 @@ describe("Dates", () => {
             const { date, notes } = Dates.parse(input, UTC);
 
             expect(date.toISOString()).toBe(iso);
-            expect(notes[0]).toBe(`read ${input} as ${unit}`);
+            expect(first(notes)).toBe(`read ${input} as ${unit}`);
         });
 
         it("reads a decimal epoch as seconds", () => {

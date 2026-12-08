@@ -1,5 +1,5 @@
 import { Flags } from "@oclif/core";
-import { isEmpty, last } from "lodash-es";
+import { first, isEmpty, last } from "lodash-es";
 import type { LocInterval } from "../../topics/loc/history.js";
 import { SwissCommand } from "../../shared/command.js";
 import { Text } from "../../shared/text.js";
@@ -9,7 +9,7 @@ import { Loc } from "../../topics/loc/loc.js";
 
 const DEFAULT_COLUMNS = 80;
 
-export default class LocHistoryCommand extends SwissCommand {
+class LocHistoryCommand extends SwissCommand {
     static override args = LOC_ARGS;
 
     static override description = `Chart a git repo's line count over time.
@@ -64,7 +64,7 @@ ${LOC_EXCLUSIONS} They're left out of every commit, so the chart doesn't jump wh
 
         const interval: LocInterval =
             flags.interval ??
-            LocHistory.autoInterval(points[0]!.date, last(points)!.date);
+            LocHistory.autoInterval(first(points)!.date, last(points)!.date);
         const buckets = LocHistory.bucket(points, interval);
 
         if (flags.json) {
@@ -89,13 +89,15 @@ ${LOC_EXCLUSIONS} They're left out of every commit, so the chart doesn't jump wh
         })) {
             this.log(line);
         }
-        const first = buckets[0]!;
+        const earliest = first(buckets)!;
         const latest = last(buckets)!;
         this.log(
             this.style(
                 "dim",
-                `\n${Text.number(latest.lines)} lines, from ${Text.pluralize(points.length, "commit")} between ${first.label} and ${latest.label}`
+                `\n${Text.number(latest.lines)} lines, from ${Text.pluralize(points.length, "commit")} between ${earliest.label} and ${latest.label}`
             )
         );
     }
 }
+
+export default LocHistoryCommand;

@@ -1,4 +1,4 @@
-import { differenceBy, partition, toLower } from "lodash-es";
+import { differenceBy, partition, sortBy, toLower } from "lodash-es";
 import path from "node:path";
 import type { OrgConfig } from "../../shared/config/org-config.js";
 import type { OrgRepo } from "../../shared/git/github.js";
@@ -63,9 +63,7 @@ class IgnoreList {
                 !offered.has(entry.toLowerCase()) ||
                 chosen.has(entry.toLowerCase())
         );
-        const added = differenceBy(selected, kept, toLower).sort((a, b) =>
-            a.localeCompare(b)
-        );
+        const added = sortBy(differenceBy(selected, kept, toLower), toLower);
         return [...kept, ...added];
     }
 }

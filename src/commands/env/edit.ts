@@ -9,7 +9,7 @@ import { VariableEditor } from "../../shared/variable-editor.js";
 import { EnvFiles } from "../../topics/env/files.js";
 import { ENV_DIR_FLAG } from "../../topics/env/flags.js";
 
-export default class EnvEdit extends SwissCommand {
+class EnvEdit extends SwissCommand {
     static override args = {
         file: Args.string({
             description:
@@ -108,3 +108,5 @@ Nothing is written until you choose "Save and exit". Needs an interactive termin
         );
     }
 }
+
+export default EnvEdit;

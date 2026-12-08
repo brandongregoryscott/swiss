@@ -113,7 +113,7 @@ class Git {
             a,
             b
         );
-        return base === "" ? null : base;
+        return isEmpty(base) ? null : base;
     }
 
     static async originRepo(repoDir: string): Promise<GitHubRepo | null> {
@@ -192,7 +192,7 @@ async function originUrlOf(repoDir: string): Promise<null | string> {
         "get-url",
         "origin"
     );
-    return url === "" ? null : url;
+    return isEmpty(url) ? null : url;
 }
 
 function pointsAtRepo(remoteUrl: string, org: string, name: string): boolean {

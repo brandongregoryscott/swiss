@@ -1,4 +1,5 @@
 import { Args, Flags } from "@oclif/core";
+import { isEmpty, isNumber } from "lodash-es";
 import { readdir } from "node:fs/promises";
 import path from "node:path";
 import type { Sample } from "../../topics/audio/classify.js";
@@ -18,7 +19,7 @@ import {
 } from "../../topics/audio/classify.js";
 import { Ffmpeg } from "../../topics/audio/ffmpeg.js";
 
-export default class AudioClassify extends SwissCommand {
+class AudioClassify extends SwissCommand {
     static override args = {
         directory: Args.directory({
             description: "Directory of samples to classify (not recursive)",
@@ -72,14 +73,14 @@ Names become "one-shot 1.wav", "one-shot 2.wav", etc., keeping their extensions 
         const samples: Sample[] = [];
         for (const [index, outcome] of outcomes.entries()) {
             const file = files[index]!;
-            if (typeof outcome !== "number") {
+            if (!isNumber(outcome)) {
                 this.warn(`Skipped ${path.basename(file)}: ${outcome.reason}`);
                 this.failed = true;
             } else {
                 samples.push({ category: null, duration: outcome, file });
             }
         }
-        if (samples.length === 0) {
+        if (isEmpty(samples)) {
             this.log("No readable audio samples in this directory");
             return;
         }
@@ -90,7 +91,7 @@ Names become "one-shot 1.wav", "one-shot 2.wav", etc., keeping their extensions 
                 throw new Cancelled();
             }
             const plan = renamePlan(samples, await readdir(directory));
-            if (plan.length === 0) {
+            if (isEmpty(plan)) {
                 this.log("No renames selected");
             } else {
                 this.table(
@@ -110,7 +111,7 @@ Names become "one-shot 1.wav", "one-shot 2.wav", etc., keeping their extensions 
                     message: `${Text.pluralize(plan.length, "rename")} ready`,
                     options: [
                         { label: "Return to classification", value: "edit" },
-                        ...(plan.length === 0
+                        ...(isEmpty(plan)
                             ? []
                             : [{ label: "Apply renames", value: "apply" }]),
                         { label: "Cancel without renaming", value: "cancel" },
@@ -128,3 +129,5 @@ Names become "one-shot 1.wav", "one-shot 2.wav", etc., keeping their extensions 
         }
     }
 }
+
+export default AudioClassify;

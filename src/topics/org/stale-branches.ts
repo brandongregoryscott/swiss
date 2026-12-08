@@ -87,7 +87,7 @@ async function classify(
         // a commit already on the default branch. Tracking the default branch doesn't count as
         // being pushed, since that's how branches created from origin/<default> are set up.
         if (
-            (branch.upstream === "" || branch.upstream === target) &&
+            (isEmpty(branch.upstream) || branch.upstream === target) &&
             (await neverCommittedTo(repoDir, branch.name))
         ) {
             return "unstarted";

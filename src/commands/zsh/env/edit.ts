@@ -7,7 +7,7 @@ import { zshFileFlag } from "../../../topics/zsh/flags.js";
 import { ZshStartup } from "../../../topics/zsh/startup.js";
 import { ZshSyntax } from "../../../topics/zsh/syntax.js";
 
-export default class ZshEnvEdit extends SwissCommand {
+class ZshEnvEdit extends SwissCommand {
     static override cancelled = "Nothing saved";
 
     static override description = `Interactively add, change, rename and remove the environment variables your zsh startup files export.
@@ -85,3 +85,5 @@ ${ZshStartup.FILES_HELP}`;
         });
     }
 }
+
+export default ZshEnvEdit;

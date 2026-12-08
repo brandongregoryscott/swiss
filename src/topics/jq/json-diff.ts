@@ -1,4 +1,4 @@
-import { isArray, isEqual, isPlainObject } from "lodash-es";
+import { isArray, isEmpty, isEqual, isPlainObject } from "lodash-es";
 import { JsonPaths } from "./json-paths.js";
 
 type JsonChange =
@@ -28,7 +28,7 @@ function compare(
             index < Math.max(left.length, right.length);
             index++
         ) {
-            const childPath = `${path === "" ? "." : path}[${index}]`;
+            const childPath = `${isEmpty(path) ? "." : path}[${index}]`;
             if (index >= right.length) {
                 changes.push({
                     kind: "removed",
@@ -71,7 +71,7 @@ function compare(
         changes.push({
             from: left,
             kind: "changed",
-            path: path === "" ? "." : path,
+            path: isEmpty(path) ? "." : path,
             to: right,
         });
     }

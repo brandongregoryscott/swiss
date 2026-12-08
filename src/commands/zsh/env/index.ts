@@ -13,7 +13,7 @@ import { EnvFile } from "../../../shared/env-files.js";
 import { matchesSearch } from "../../../shared/listing.js";
 import { ZshStartup } from "../../../topics/zsh/startup.js";
 
-export default class ZshEnv extends SwissCommand {
+class ZshEnv extends SwissCommand {
     static override args = {
         search: searchArg("variables", "name"),
     };
@@ -92,3 +92,5 @@ To change them, use \`<%= config.bin %> zsh env set\`, \`<%= config.bin %> zsh e
         });
     }
 }
+
+export default ZshEnv;

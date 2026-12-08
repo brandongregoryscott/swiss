@@ -3,7 +3,7 @@ import { tz } from "@date-fns/tz";
 import { CronExpressionParser } from "cron-parser";
 import cronstrue from "cronstrue";
 import { format } from "date-fns";
-import { compact, isString, trim } from "lodash-es";
+import { compact, isEmpty, isString, trim } from "lodash-es";
 import { UserError } from "../../shared/errors.js";
 
 type CronExample = {
@@ -28,7 +28,7 @@ type ExplainedCron = {
     seconds: boolean;
 };
 
-class CronError extends UserError {}
+type DayScope = "every-day" | { count: number; period: "month" | "week" };
 
 const EXAMPLES: CronExample[] = [
     { description: "Every minute", pattern: "* * * * *" },
@@ -100,7 +100,7 @@ class Cron {
         options: CronOptions
     ): ExplainedCron {
         const trimmed = trim(pattern);
-        if (trimmed === "") {
+        if (isEmpty(trimmed)) {
             throw new CronError("The cron pattern is empty");
         }
         if (trimmed === "@reboot") {
@@ -182,7 +182,7 @@ class Cron {
     }
 }
 
-type DayScope = "every-day" | { count: number; period: "month" | "week" };
+class CronError extends UserError {}
 
 // How often a pattern runs, like "Runs once a day" or "Runs 4 times an hour, 5 days a week", or
 // undefined when both day fields are set, since days matching either one can't be counted simply.

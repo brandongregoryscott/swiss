@@ -1,6 +1,6 @@
 import type { Dirent, Stats } from "node:fs";
 import type { IncomingMessage, Server, ServerResponse } from "node:http";
-import { flatten } from "lodash-es";
+import { flatten, isEmpty, sortBy } from "lodash-es";
 import { createReadStream } from "node:fs";
 import { readdir, realpath, stat } from "node:fs/promises";
 import { createServer } from "node:http";
@@ -178,7 +178,7 @@ class StaticServer {
         }
         const segments = urlPath
             .split(/[/\\]/)
-            .filter((segment) => segment !== "");
+            .filter((segment) => !isEmpty(segment));
         if (segments.includes("..")) {
             return null;
         }
@@ -368,15 +368,10 @@ function renderListing(
     entries: Dirent[],
     dotfiles: boolean
 ): string {
-    const visible = entries
-        .filter((entry) => dotfiles || !entry.name.startsWith("."))
-        .sort((a, b) =>
-            a.isDirectory() === b.isDirectory()
-                ? a.name.localeCompare(b.name)
-                : a.isDirectory()
-                  ? -1
-                  : 1
-        );
+    const visible = sortBy(
+        entries.filter((entry) => dotfiles || !entry.name.startsWith(".")),
+        [(entry) => !entry.isDirectory(), (entry) => entry.name.toLowerCase()]
+    );
     const links = [
         ...(urlPath === "/" ? [] : [`<li><a href="../">../</a></li>`]),
         ...visible.map((entry) => {
@@ -447,7 +442,7 @@ async function contained(
         return null;
     }
     const relative = path.relative(realRoot, real);
-    const segments = relative === "" ? [] : relative.split(path.sep);
+    const segments = isEmpty(relative) ? [] : relative.split(path.sep);
     if (!dotfiles && segments.some((segment) => segment.startsWith("."))) {
         return null;
     }

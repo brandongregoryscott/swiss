@@ -4,7 +4,7 @@ import { once } from "node:events";
 import { SwissCommand } from "../../shared/command.js";
 import { SshForward } from "../../topics/ssh/forward.js";
 
-export default class SshForwardCommand extends SwissCommand {
+class SshForwardCommand extends SwissCommand {
     static override args = {
         host: Args.string({
             description: "Host to connect to, like a Host from your ssh config",
@@ -115,3 +115,5 @@ No shell is opened (ssh -N); the forwards stay up until Ctrl+C. ssh is told to f
         this.log("Stopped forwarding");
     }
 }
+
+export default SshForwardCommand;

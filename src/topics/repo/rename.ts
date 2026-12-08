@@ -1,5 +1,5 @@
 import { formatDistanceStrict } from "date-fns";
-import { compact, sortBy } from "lodash-es";
+import { compact, first, isEmpty, sortBy } from "lodash-es";
 import type { OwnedRepo } from "../../shared/git/github.js";
 import { GitHub } from "../../shared/git/github.js";
 import { Text } from "../../shared/text.js";
@@ -60,7 +60,7 @@ class RepoRename {
         current: string,
         taken: Set<string>
     ): string | undefined {
-        if (newName === "") {
+        if (isEmpty(newName)) {
             return "Enter a name";
         }
         if (newName === current) {
@@ -95,7 +95,7 @@ class RepoRenameSession {
     // repos all belong to one owner, and there's at least one.
     constructor(repos: OwnedRepo[], host: RepoHost = GH) {
         this.repos = RepoRename.sort(repos);
-        this.owner = repos[0]!.nameWithOwner.split("/")[0]!;
+        this.owner = first(first(repos)!.nameWithOwner.split("/"))!;
         this.#host = host;
     }
 

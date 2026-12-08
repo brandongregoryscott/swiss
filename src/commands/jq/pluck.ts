@@ -3,7 +3,7 @@ import { JQ_ARRAY_ARG, JQ_FILE_ARG, JQ_FLAGS } from "../../topics/jq/flags.js";
 import { JqRecipeCommand } from "../../topics/jq/recipe-command.js";
 import { JqRecipes } from "../../topics/jq/recipes.js";
 
-export default class JqPluck extends JqRecipeCommand {
+class JqPluck extends JqRecipeCommand {
     // oclif reads positional args in the order they're declared.
 
     static override args = {
@@ -47,3 +47,5 @@ Fields are dotted names, like customer.email, or jq paths starting with a dot, l
         });
     }
 }
+
+export default JqPluck;

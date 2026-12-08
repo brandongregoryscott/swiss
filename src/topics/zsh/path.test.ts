@@ -1,3 +1,4 @@
+import { isEmpty } from "lodash-es";
 import {
     mkdirSync,
     mkdtempSync,
@@ -70,7 +71,7 @@ describe("removing directories from PATH", () => {
                 .filter((addition) => addition.expanded === target)
         );
 
-        expect(zshrc(startup)).toBe(expected === "" ? "" : `${expected}\n`);
+        expect(zshrc(startup)).toBe(isEmpty(expected) ? "" : `${expected}\n`);
     });
 });
 

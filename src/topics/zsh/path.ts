@@ -1,3 +1,4 @@
+import { isEmpty } from "lodash-es";
 import { homedir } from "node:os";
 import path from "node:path";
 import type { LoadOptions, ZshFile } from "./files.js";
@@ -105,18 +106,17 @@ class ZshPath {
                             ? ("prepend" as const)
                             : ("append" as const),
             }))
-            .filter(({ dir }, index) => dir !== "" && index !== self);
+            .filter(({ dir }, index) => !isEmpty(dir) && index !== self);
     }
 
     // A line that adds dir to PATH, using $HOME for directories under the home directory.
     static line(dir: string, append: boolean, home = homedir()): string {
         const relative = path.relative(home, dir);
-        const written =
-            relative === ""
-                ? "$HOME"
-                : relative.startsWith("..") || path.isAbsolute(relative)
-                  ? dir
-                  : `$HOME/${relative}`;
+        const written = isEmpty(relative)
+            ? "$HOME"
+            : relative.startsWith("..") || path.isAbsolute(relative)
+              ? dir
+              : `$HOME/${relative}`;
         const value = append ? `$PATH:${written}` : `${written}:$PATH`;
         return `export PATH=${ZshSyntax.doubleQuote(value)}`;
     }
@@ -136,14 +136,16 @@ class ZshPath {
         home = homedir()
     ): ZshDocument {
         const removed = (part: PathPart): boolean => {
-            if (part.dir === "" || isSelf(statement, part)) {
+            if (isEmpty(part.dir) || isSelf(statement, part)) {
                 return false;
             }
             const expanded = ZshFiles.expand(part.dir, scope, home);
             return expanded != null && dirs.has(ZshPath.normalize(expanded));
         };
         const kept = partsOf(statement).filter((part) => !removed(part));
-        if (kept.every((part) => part.dir === "" || isSelf(statement, part))) {
+        if (
+            kept.every((part) => isEmpty(part.dir) || isSelf(statement, part))
+        ) {
             return ZshEdit.remove(doc, statement);
         }
         const raw = kept.map((part) => part.raw);
@@ -173,7 +175,7 @@ class ZshPath {
         const entries: PathEntry[] = [];
         for (const dir of currentPath
             .split(":")
-            .filter((part) => part !== "")
+            .filter((part) => !isEmpty(part))
             .map((part) => ZshPath.normalize(part))) {
             entries.push({
                 addedBy: additions.filter(

@@ -14,7 +14,11 @@ import { OrgConfigSection } from "../../shared/config/org-config.js";
 import { BranchCleanup } from "../../topics/org/branches.js";
 import { OrgRepos } from "../../topics/org/repos.js";
 
-export default class OrgBranches extends SwissCommand {
+type CallbackFlags = { "dry-run": boolean };
+
+type CallbackOptions = { listStale: boolean };
+
+class OrgBranches extends SwissCommand {
     static override cancelled = "Nothing deleted";
 
     static override description = `Delete local branches that have been merged into the default branch, removing the worktrees they're checked out in.
@@ -165,7 +169,7 @@ Uses the same "${OrgConfigSection.NAME}" settings as \`org sync\`; see \`<%= con
 
     async #confirm(
         cleanups: RepoCleanup[],
-        flags: { "dry-run": boolean },
+        flags: CallbackFlags,
         consent: Consent
     ): Promise<boolean> {
         const summary = BranchCleanup.summarize(cleanups);
@@ -179,11 +183,7 @@ Uses the same "${OrgConfigSection.NAME}" settings as \`org sync\`; see \`<%= con
     }
 
     // Repos with nothing stale, and ones that aren't cloned, print nothing.
-    #logPlan(
-        repo: OrgRepo,
-        plan: BranchPlan,
-        options: { listStale: boolean }
-    ): void {
+    #logPlan(repo: OrgRepo, plan: BranchPlan, options: CallbackOptions): void {
         switch (plan.status) {
             case "error": {
                 this.log(
@@ -265,3 +265,5 @@ Uses the same "${OrgConfigSection.NAME}" settings as \`org sync\`; see \`<%= con
         return BranchCleanup.keepPicked(cleanups, picked);
     }
 }
+
+export default OrgBranches;

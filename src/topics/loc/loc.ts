@@ -7,8 +7,6 @@ import { Files } from "../../shared/files.js";
 import { Git } from "../../shared/git/git.js";
 import { Text } from "../../shared/text.js";
 
-class LocDirError extends UserError {}
-
 type LocFile = {
     language: string;
     lines: number;
@@ -224,6 +222,8 @@ class Loc {
         return dir == null ? root : resolved;
     }
 }
+
+class LocDirError extends UserError {}
 
 function isBinary(contents: Buffer): boolean {
     return contents.subarray(0, BINARY_CHECK_BYTES).includes(0);

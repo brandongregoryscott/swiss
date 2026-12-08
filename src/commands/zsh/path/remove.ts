@@ -1,4 +1,4 @@
-import { groupBy, uniq } from "lodash-es";
+import { first, groupBy, uniq } from "lodash-es";
 import type { PathAddition } from "../../../topics/zsh/startup.js";
 import {
     REMOVE_FLAGS,
@@ -8,7 +8,7 @@ import {
 import { Text } from "../../../shared/text.js";
 import { ZshStartup } from "../../../topics/zsh/startup.js";
 
-export default class ZshPathRemove extends SwissCommand {
+class ZshPathRemove extends SwissCommand {
     static override aliases = ["zsh:path:rm"];
 
     static override cancelled = "Nothing removed";
@@ -60,8 +60,8 @@ ${ZshStartup.FILES_HELP}`;
                             ZshStartup.location(addition)
                         )
                     ).join(", "),
-                    label: Text.displayPath(additions[0]!.expanded!),
-                    value: additions[0]!.expanded!,
+                    label: Text.displayPath(first(additions)!.expanded!),
+                    value: first(additions)!.expanded!,
                 })),
             columns: ["DIRECTORY", "FILE"],
             // The reasons it gives already say where it is.
@@ -80,3 +80,5 @@ ${ZshStartup.FILES_HELP}`;
         });
     }
 }
+
+export default ZshPathRemove;

@@ -8,7 +8,7 @@ import {
     AudioCommand,
 } from "../../topics/audio/command.js";
 
-export default class AudioMp3 extends AudioCommand {
+class AudioMp3 extends AudioCommand {
     static override description = `Convert audio files, like WAVs, to MP3.
 
 song.wav becomes song.mp3, at LAME's best variable bitrate setting (V0, around 245 kbps) unless you pick a bitrate. Files that are already MP3s are skipped.
@@ -63,3 +63,5 @@ ${AUDIO_HELP}`;
         await this.process(argv, flags.yes);
     }
 }
+
+export default AudioMp3;

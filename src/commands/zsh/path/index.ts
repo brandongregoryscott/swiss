@@ -11,7 +11,7 @@ const PROBLEM_STYLES: Record<NonNullable<PathEntry["problem"]>, Style> = {
     missing: "red",
 };
 
-export default class ZshPathCommand extends SwissCommand {
+class ZshPathCommand extends SwissCommand {
     static override description = `List the directories in PATH, in the order they're searched, with the startup file and line that adds each one.
 
 ${listHelp("open the line that adds it in VS Code, or the directory when no startup file adds it")}
@@ -115,3 +115,5 @@ To change it, use \`<%= config.bin %> zsh path add\` and \`<%= config.bin %> zsh
         ].join("\n");
     }
 }
+
+export default ZshPathCommand;

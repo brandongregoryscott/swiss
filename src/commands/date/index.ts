@@ -5,7 +5,7 @@ import { SwissCommand } from "../../shared/command.js";
 import { Dates } from "../../shared/dates/dates.js";
 import { DATE_FLAGS } from "../../shared/dates/flags.js";
 
-export default class DateCommand extends SwissCommand {
+class DateCommand extends SwissCommand {
     static override args = {
         input: Args.string({
             default: "now",
@@ -111,3 +111,5 @@ Offsets after the date move it. Units are y, mo, w, d, h, m, s and ms, and can b
         }
     }
 }
+
+export default DateCommand;

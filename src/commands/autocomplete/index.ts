@@ -4,7 +4,7 @@ import { SwissCommand } from "../../shared/command.js";
 import { Autocomplete } from "../../topics/zsh/autocomplete.js";
 import { ZshStartup } from "../../topics/zsh/startup.js";
 
-export default class AutocompleteCommand extends SwissCommand {
+class AutocompleteCommand extends SwissCommand {
     static override description = `Set up tab completion for commands and flags in zsh.
 
 Builds the completion files, then adds a line to your ~/.zshrc that loads them. The line is only added once: running this again leaves it alone, or brings it up to date. It also registers the completion for <%= config.binAliases %>, so it completes like <%= config.bin %>.
@@ -68,3 +68,5 @@ Run it again with --refresh-cache after adding or changing commands.`;
         this.log(this.style("dim", ZshStartup.reloadHint(written)));
     }
 }
+
+export default AutocompleteCommand;

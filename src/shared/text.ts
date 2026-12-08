@@ -1,5 +1,5 @@
 import type { styleText } from "node:util";
-import { max } from "lodash-es";
+import { first, max } from "lodash-es";
 import { homedir } from "node:os";
 import path from "node:path";
 
@@ -40,7 +40,7 @@ class Text {
     // Lines of a table with its columns lined up, cutting lines short to fit within width when
     // there is one. The last column isn't padded, so it's the one to put long values in.
     static table(rows: string[][], width?: number): string[] {
-        const widths = rows[0]!.map(
+        const widths = first(rows)!.map(
             (_, column) => max(rows.map((row) => row[column]!.length)) ?? 0
         );
         return rows.map((row) => {

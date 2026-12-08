@@ -25,8 +25,6 @@ type JwtStatus =
     | { at: Date; status: "not-yet-valid" }
     | { at: Date | null; status: "valid" };
 
-class JwtError extends UserError {}
-
 // The HMAC algorithms, which sign with a shared secret.
 const JWT_ALGORITHMS = ["HS256", "HS384", "HS512"] as const;
 
@@ -130,6 +128,8 @@ class Jwt {
         });
     }
 }
+
+class JwtError extends UserError {}
 
 // Accepts a bare token or one copied with its Authorization header or Bearer prefix.
 function normalize(input: string): string {

@@ -1,4 +1,5 @@
 import { Config } from "@oclif/core";
+import { first, sortBy } from "lodash-es";
 import { mkdtemp, readFile, readdir, rm, writeFile } from "node:fs/promises";
 import { tmpdir } from "node:os";
 import path from "node:path";
@@ -43,7 +44,7 @@ describe("trim review consent", () => {
         vi.spyOn(TrimPrompt, "review").mockResolvedValue(null);
         const { prompts, trim } = await command([]);
         await expect(trim.run()).rejects.toBeInstanceOf(Cancelled);
-        expect((await readdir(directory)).sort()).toEqual([
+        expect(sortBy(await readdir(directory))).toEqual([
             "sample-trimmed.wav",
             "sample.wav",
         ]);
@@ -58,7 +59,7 @@ describe("trim review consent", () => {
         await expect(trim.run()).rejects.toBeInstanceOf(Cancelled);
         expect(await readFile(original, "utf8")).toBe("original audio");
         expect(await readFile(trimmed, "utf8")).toBe("trimmed audio");
-        expect(prompts.shown[0]!.initialValue).toBe(false);
+        expect(first(prompts.shown)!.initialValue).toBe(false);
     });
 
     it("replaces only marked originals after consent and drops the trimmed suffix", async () => {
@@ -72,7 +73,7 @@ describe("trim review consent", () => {
         );
         const { trim } = await command([true]);
         await trim.run();
-        expect((await readdir(directory)).sort()).toEqual([
+        expect(sortBy(await readdir(directory))).toEqual([
             "other-trimmed.wav",
             "other.wav",
             "sample.wav",

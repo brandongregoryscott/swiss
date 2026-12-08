@@ -1,3 +1,4 @@
+import { first } from "lodash-es";
 import { chmod, mkdir, mkdtemp, rm, writeFile } from "node:fs/promises";
 import { tmpdir } from "node:os";
 import path from "node:path";
@@ -63,7 +64,7 @@ describe("SshFiles", () => {
 
             const { files } = await SshFiles.load(sshDir);
 
-            expect(files[0]?.detail).toBe(
+            expect(first(files)?.detail).toBe(
                 "no .pub file, readable by others, so ssh won't use it"
             );
         });

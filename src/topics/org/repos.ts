@@ -1,3 +1,4 @@
+import { sortBy } from "lodash-es";
 import type { OrgConfig } from "../../shared/config/org-config.js";
 import type { OrgRepo } from "../../shared/git/github.js";
 import { UserError } from "../../shared/errors.js";
@@ -5,8 +6,6 @@ import { CommandError } from "../../shared/exec.js";
 import { GitHub } from "../../shared/git/github.js";
 import { PromiseCache } from "../../shared/promise-cache.js";
 import { IgnoreList } from "./ignore-list.js";
-
-class OrgReposError extends UserError {}
 
 // Where an org's repos come from: gh, or a fixed list in tests.
 type RepoSource = (org: string, scmHost: string) => Promise<OrgRepo[]>;
@@ -29,6 +28,8 @@ type OrgRepoList = {
     // gh lists at most GitHub.REPO_LIST_LIMIT repos, so there may be more.
     truncated: boolean;
 };
+
+class OrgReposError extends UserError {}
 
 class OrgRepos {
     // A source that asks source once for each org and host, like while editing the org's
@@ -64,10 +65,12 @@ class OrgRepos {
                 throw error;
             }
         );
-        const syncable = repos
-            .filter((repo) => !(config.skipArchived && repo.isArchived))
-            .filter((repo) => !(config.skipForks && repo.isFork))
-            .sort((a, b) => a.name.localeCompare(b.name));
+        const syncable = sortBy(
+            repos
+                .filter((repo) => !(config.skipArchived && repo.isArchived))
+                .filter((repo) => !(config.skipForks && repo.isFork)),
+            (repo) => repo.name.toLowerCase()
+        );
         return {
             listed: repos.length,
             selected: syncable.filter(

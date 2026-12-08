@@ -4,7 +4,7 @@ import { SwissCommand } from "../../../shared/command.js";
 import { zshFileFlag } from "../../../topics/zsh/flags.js";
 import { ZshStartup } from "../../../topics/zsh/startup.js";
 
-export default class ZshEnvSet extends SwissCommand {
+class ZshEnvSet extends SwissCommand {
     static override description = `Export environment variables from your zsh startup files, or change ones they already export.
 
 A variable that's already exported is changed where it is, keeping the rest of the file as it is. A new one goes in the file that exports the most variables already, after the last of them, unless --file says otherwise.
@@ -79,3 +79,5 @@ ${ZshStartup.FILES_HELP}`;
         }
     }
 }
+
+export default ZshEnvSet;

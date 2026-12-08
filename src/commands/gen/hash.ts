@@ -3,7 +3,7 @@ import { isEmpty } from "lodash-es";
 import { GEN_FLAGS, GenCommand, SEED_FLAG } from "../../topics/gen/command.js";
 import { Generators } from "../../topics/gen/generators.js";
 
-export default class GenHash extends GenCommand {
+class GenHash extends GenCommand {
     static override description = `Hash text, or generate random hashes.
 
 With text, it's hashed with the algorithm. Without, random hex the length of the algorithm's digest is generated instead, like a stand-in commit SHA or checksum. --short cuts either to 7 characters, like git's short SHAs.`;
@@ -53,3 +53,5 @@ With text, it's hashed with the algorithm. Without, random hex the length of the
         );
     }
 }
+
+export default GenHash;

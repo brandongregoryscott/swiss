@@ -27,20 +27,6 @@ const LIST_FLAGS = {
     }),
 };
 
-// How every list command shows its things, for its help text. action is what picking one does,
-// like "open it in VS Code".
-function listHelp(action: string): string {
-    return `In a terminal, pick from a list: type to filter, and Enter to ${action}. The list stays open until Esc. --table prints a table instead, which is what happens when there's no terminal or the output is piped.`;
-}
-
-// The argument a list command is filtered by. fields is what it searches, like "name or command",
-// and many what's listed.
-function searchArg(many: string, fields: string) {
-    return Args.string({
-        description: `Only show ${many} whose ${fields} contains this, ignoring case, or matches a glob like 'AWS_*'`,
-    });
-}
-
 // Flags every remove command takes.
 const REMOVE_FLAGS = {
     yes: Flags.boolean({
@@ -305,6 +291,20 @@ abstract class SwissCommand extends Command {
             );
         }
     }
+}
+
+// How every list command shows its things, for its help text. action is what picking one does,
+// like "open it in VS Code".
+function listHelp(action: string): string {
+    return `In a terminal, pick from a list: type to filter, and Enter to ${action}. The list stays open until Esc. --table prints a table instead, which is what happens when there's no terminal or the output is piped.`;
+}
+
+// The argument a list command is filtered by. fields is what it searches, like "name or command",
+// and many what's listed.
+function searchArg(many: string, fields: string) {
+    return Args.string({
+        description: `Only show ${many} whose ${fields} contains this, ignoring case, or matches a glob like 'AWS_*'`,
+    });
 }
 
 export {

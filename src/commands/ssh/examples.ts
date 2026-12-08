@@ -4,7 +4,7 @@ import { SwissCommand } from "../../shared/command.js";
 import { Text } from "../../shared/text.js";
 import { SshExamples } from "../../topics/ssh/examples.js";
 
-export default class SshExamplesCommand extends SwissCommand {
+class SshExamplesCommand extends SwissCommand {
     static override args = {
         search: Args.string({
             description:
@@ -45,3 +45,5 @@ To forward ports without remembering the flags, use \`<%= config.bin %> ssh forw
         }
     }
 }
+
+export default SshExamplesCommand;

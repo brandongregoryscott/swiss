@@ -1,4 +1,5 @@
 import { Prompt } from "@clack/core";
+import { first } from "lodash-es";
 import { afterEach, describe, expect, it, vi } from "vitest";
 import type { TrimPair } from "./trim.js";
 import { SamplePlayer } from "./player.js";
@@ -32,18 +33,18 @@ const pairs: TrimPair[] = ["one", "two"].map((name) => ({
 describe("trim comparison", () => {
     it("switches playback between versions and collects only marked originals without deleting", () => {
         const prompt = new TrimPrompt(pairs, process.stderr);
-        const player = vi.mocked(SamplePlayer).mock.instances[0]!;
+        const player = first(vi.mocked(SamplePlayer).mock.instances)!;
         prompt.emit("key", undefined, { name: "left" });
-        expect(player.toggle).toHaveBeenLastCalledWith(pairs[0]!.original);
+        expect(player.toggle).toHaveBeenLastCalledWith(first(pairs)!.original);
         prompt.emit("key", undefined, { name: "right" });
-        expect(player.toggle).toHaveBeenLastCalledWith(pairs[0]!.trimmed);
+        expect(player.toggle).toHaveBeenLastCalledWith(first(pairs)!.trimmed);
         prompt.emit("key", "d", { name: "d" });
         prompt.emit("key", undefined, { name: "down" });
         expect(player.stop).toHaveBeenCalledTimes(3);
         prompt.emit("key", "d", { name: "d" });
         prompt.emit("key", "d", { name: "d" });
         prompt.emit("key", undefined, { name: "return" });
-        expect(prompt.value).toEqual([pairs[0]]);
+        expect(prompt.value).toEqual([first(pairs)]);
         expect(prompt.state).toBe("submit");
     });
 
@@ -51,7 +52,7 @@ describe("trim comparison", () => {
         vi.spyOn(Prompt.prototype, "prompt").mockResolvedValue(undefined);
         expect(await TrimPrompt.review(pairs, process.stderr)).toBeNull();
         expect(
-            vi.mocked(SamplePlayer).mock.instances[0]!.stop
+            first(vi.mocked(SamplePlayer).mock.instances)!.stop
         ).toHaveBeenCalledOnce();
     });
 });

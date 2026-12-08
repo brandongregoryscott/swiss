@@ -2,7 +2,7 @@ import { Flags } from "@oclif/core";
 import { GEN_FLAGS, GenCommand, SEED_FLAG } from "../../topics/gen/command.js";
 import { Generators } from "../../topics/gen/generators.js";
 
-export default class GenMac extends GenCommand {
+class GenMac extends GenCommand {
     static override description = `Generate MAC addresses.
 
 --local makes locally administered unicast addresses, like the ones VMs and containers get, which can't clash with a real network card's.`;
@@ -41,3 +41,5 @@ export default class GenMac extends GenCommand {
         await this.generate(() => Generators.mac(flags), flags);
     }
 }
+
+export default GenMac;

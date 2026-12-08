@@ -1,4 +1,5 @@
 import { Prompt } from "@clack/core";
+import { clamp } from "lodash-es";
 import path from "node:path";
 import { stripVTControlCharacters, styleText } from "node:util";
 import type { TrimPair } from "./trim.js";
@@ -112,7 +113,7 @@ class TrimPrompt extends Prompt<TrimPair[]> {
                 stripVTControlCharacters(text).replace(/[\r\n\t]/g, " "),
                 width
             );
-        const count = Math.max(1, Math.min(9, (this.#stream.rows ?? 24) - 10));
+        const count = clamp((this.#stream.rows ?? 24) - 10, 1, 9);
         const start = Math.max(
             0,
             Math.min(

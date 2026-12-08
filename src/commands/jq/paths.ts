@@ -6,7 +6,7 @@ import { JQ_FILE_ARG } from "../../topics/jq/flags.js";
 import { Jq } from "../../topics/jq/jq.js";
 import { JsonPaths } from "../../topics/jq/json-paths.js";
 
-export default class JqPaths extends SwissCommand {
+class JqPaths extends SwissCommand {
     static override args = {
         file: JQ_FILE_ARG,
     };
@@ -108,3 +108,5 @@ function compactHint(path: JsonPath): string {
     const types = path.types.join(" | ");
     return path.example == null ? types : `${types}, e.g. ${path.example}`;
 }
+
+export default JqPaths;

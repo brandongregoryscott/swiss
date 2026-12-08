@@ -1,3 +1,4 @@
+import { first } from "lodash-es";
 import {
     lstatSync,
     mkdirSync,
@@ -25,15 +26,15 @@ describe.each([".claude", ".agents"])("Skills in %s", (agentDir) => {
     afterEach(() => rmSync(dir, { force: true, recursive: true }));
 
     it("links each bundled skill and leaves it alone on a second run", async () => {
-        const first = await Skills.link(skillsDir, assetsDir);
+        const firstRun = await Skills.link(skillsDir, assetsDir);
 
-        const second = await Skills.link(skillsDir, assetsDir);
+        const secondRun = await Skills.link(skillsDir, assetsDir);
 
         const destination = path.join(skillsDir, "pre-review");
-        expect(first).toEqual([
+        expect(firstRun).toEqual([
             { name: "pre-review", path: destination, status: "added" },
         ]);
-        expect(second[0]?.status).toBe("unchanged");
+        expect(first(secondRun)?.status).toBe("unchanged");
         expect(readlinkSync(destination)).toBe(
             path.join(assetsDir, "pre-review")
         );
@@ -48,7 +49,7 @@ describe.each([".claude", ".agents"])("Skills in %s", (agentDir) => {
 
         const result = await Skills.link(skillsDir, assetsDir);
 
-        expect(result[0]?.status).toBe("updated");
+        expect(first(result)?.status).toBe("updated");
         expect(readlinkSync(path.join(skillsDir, "pre-review"))).toBe(
             path.join(assetsDir, "pre-review")
         );
@@ -59,7 +60,7 @@ describe.each([".claude", ".agents"])("Skills in %s", (agentDir) => {
 
         const result = await Skills.link(skillsDir, assetsDir);
 
-        expect(result[0]?.status).toBe("skipped");
+        expect(first(result)?.status).toBe("skipped");
         expect(
             lstatSync(path.join(skillsDir, "pre-review")).isDirectory()
         ).toBe(true);

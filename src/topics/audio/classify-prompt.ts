@@ -1,10 +1,13 @@
 import { Prompt } from "@clack/core";
+import { clamp, last } from "lodash-es";
 import path from "node:path";
 import { stripVTControlCharacters, styleText } from "node:util";
 import type { Style } from "../../shared/text.js";
 import { Text } from "../../shared/text.js";
 import { Classification } from "./classify.js";
 import { SamplePlayer } from "./player.js";
+
+type CategoryPart = { category: null | string; text: string };
 
 class ClassifyPrompt extends Prompt<Classification> {
     readonly #player: SamplePlayer;
@@ -126,9 +129,10 @@ class ClassifyPrompt extends Prompt<Classification> {
             categories,
             Math.max(4, width - prefixWidth)
         );
-        const count = Math.max(
+        const count = clamp(
+            Math.floor(((stream.rows ?? 24) - 10) / choices.length),
             1,
-            Math.min(9, Math.floor(((stream.rows ?? 24) - 10) / choices.length))
+            9
         );
         const start = Math.max(
             0,
@@ -195,8 +199,6 @@ class ClassifyPrompt extends Prompt<Classification> {
     }
 }
 
-type CategoryPart = { category: null | string; text: string };
-
 // Wrap the choices within the last column so narrow terminals and custom category lists
 // still show every option. Keep the same positions regardless of the current selection.
 function wrapCategories(
@@ -213,7 +215,7 @@ function wrapCategories(
                 rows.push([]);
                 used = 0;
             }
-            rows.at(-1)!.push({ category, text });
+            last(rows)!.push({ category, text });
             used += (used === 0 ? 0 : 1) + text.length;
         }
     }

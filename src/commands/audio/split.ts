@@ -7,7 +7,7 @@ import {
     AudioCommand,
 } from "../../topics/audio/command.js";
 
-export default class AudioSplit extends AudioCommand {
+class AudioSplit extends AudioCommand {
     static override description = `Split stereo audio files into a mono file for each side.
 
 song.wav becomes song-left.wav and song-right.wav, in the same format and at the same quality: WAV and AIFF keep their bit depth, and MP3s are re-encoded at LAME's best VBR setting. Files that aren't stereo are skipped.
@@ -52,3 +52,5 @@ ${AUDIO_HELP}`;
 function channels(count: number): string {
     return count === 1 ? "1 channel" : `${count} channels`;
 }
+
+export default AudioSplit;

@@ -13,7 +13,7 @@ import { ZshStartup } from "../../../topics/zsh/startup.js";
 
 type Alias = Located<ZshAlias | ZshFunction>;
 
-export default class ZshAliasCommand extends SwissCommand {
+class ZshAliasCommand extends SwissCommand {
     static override args = {
         search: searchArg("aliases and functions", "name or command"),
     };
@@ -96,3 +96,5 @@ To add or change one, use \`<%= config.bin %> zsh alias set\`, and to remove one
 function oneLine(text: string): string {
     return text.replaceAll(/\s+/g, " ");
 }
+
+export default ZshAliasCommand;

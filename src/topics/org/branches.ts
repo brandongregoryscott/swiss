@@ -9,9 +9,6 @@ import { Text } from "../../shared/text.js";
 import { OrgClone } from "./clone.js";
 import { StaleBranches } from "./stale-branches.js";
 
-// Why a branch couldn't be deleted, reported for that branch.
-class BranchError extends UserError {}
-
 type StaleBranch = {
     // The commit it pointed at when it was planned, so it's only deleted if it still does.
     commit: string;
@@ -232,6 +229,9 @@ class BranchCleanup {
     }
 }
 
+// Why a branch couldn't be deleted, reported for that branch.
+class BranchError extends UserError {}
+
 // The stale branches of a clone OrgClone.open checked and fetched, and the ones to keep.
 async function planRepo(
     repoDir: string,
@@ -365,7 +365,7 @@ async function assertUnmoved(
         "--quiet",
         `refs/heads/${branch.name}`
     );
-    if (commit === "") {
+    if (isEmpty(commit)) {
         throw new BranchError("it no longer exists");
     }
     if (commit !== branch.commit) {

@@ -1,4 +1,5 @@
 import { Flags } from "@oclif/core";
+import { isEmpty } from "lodash-es";
 import { readFile } from "node:fs/promises";
 import type { SshKeyPair } from "../../topics/ssh/files.js";
 import { Clipboard } from "../../shared/clipboard.js";
@@ -13,7 +14,7 @@ import { matchesSearch } from "../../shared/listing.js";
 import { Text } from "../../shared/text.js";
 import { SshFiles } from "../../topics/ssh/files.js";
 
-export default class SshKeys extends SwissCommand {
+class SshKeys extends SwissCommand {
     static override args = {
         search: searchArg("keys", "name or comment"),
     };
@@ -55,7 +56,7 @@ ${listHelp("copy its public key, like for adding it to GitHub")}
                     key.publicKey?.comment ?? "",
                     key.publicKey?.fingerprint ?? "no .pub file",
                 ]
-                    .filter((part) => part !== "")
+                    .filter((part) => !isEmpty(part))
                     .join(" · "),
                 label: key.name,
             }),
@@ -99,3 +100,5 @@ async function keyText(key: SshKeyPair, isPrivate: boolean): Promise<string> {
     }
     return key.publicKey.line;
 }
+
+export default SshKeys;

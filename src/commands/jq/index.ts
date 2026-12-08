@@ -1,9 +1,10 @@
 import { Args } from "@oclif/core";
+import { isEmpty } from "lodash-es";
 import { SwissCommand } from "../../shared/command.js";
 import { JQ_FILE_ARG, JQ_FLAGS } from "../../topics/jq/flags.js";
 import { Jq } from "../../topics/jq/jq.js";
 
-export default class JqCommand extends SwissCommand {
+class JqCommand extends SwissCommand {
     // oclif reads positional args in the order they're declared.
     /* eslint-disable perfectionist/sort-objects */
     static override args = {
@@ -45,8 +46,10 @@ To find the path to a field, use \`<%= config.bin %> jq paths\`. For common quer
 
         const input = await Jq.readInput(args.file);
         const output = await Jq.run(input, args.filter, flags);
-        if (output !== "") {
+        if (!isEmpty(output)) {
             this.log(output);
         }
     }
 }
+
+export default JqCommand;

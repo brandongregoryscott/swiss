@@ -2,7 +2,7 @@ import { Flags } from "@oclif/core";
 import { GEN_FLAGS, GenCommand, SEED_FLAG } from "../../topics/gen/command.js";
 import { Generators } from "../../topics/gen/generators.js";
 
-export default class GenUuid extends GenCommand {
+class GenUuid extends GenCommand {
     static override description = `Generate UUIDs.
 
 They're v4 (random) by default. v7 UUIDs start with the current time, so they sort in the order they were made, which makes them better database keys.`;
@@ -35,3 +35,5 @@ They're v4 (random) by default. v7 UUIDs start with the current time, so they so
         }, flags);
     }
 }
+
+export default GenUuid;

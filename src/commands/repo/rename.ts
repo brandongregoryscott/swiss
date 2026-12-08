@@ -7,7 +7,7 @@ import { GitHub } from "../../shared/git/github.js";
 import { Text } from "../../shared/text.js";
 import { RepoRename, RepoRenameSession } from "../../topics/repo/rename.js";
 
-export default class RepoRenameCommand extends SwissCommand {
+class RepoRenameCommand extends SwissCommand {
     static override args = {
         owner: Args.string({
             description:
@@ -172,9 +172,10 @@ GitHub redirects the old name to the new one, but clones keep pointing at the ol
     // Does work under a spinner saying what it's doing, then that it's done or, when gh fails,
     // that it couldn't and why. False when it failed.
     async #step(
-        [doing, done, failed]: [string, string, string],
+        messages: [string, string, string],
         work: () => Promise<void>
     ): Promise<boolean> {
+        const [doing, done, failed] = messages;
         const spinner = this.terminal.spinner();
         spinner.start(doing);
         try {
@@ -191,3 +192,5 @@ GitHub redirects the old name to the new one, but clones keep pointing at the ol
         return true;
     }
 }
+
+export default RepoRenameCommand;

@@ -8,7 +8,7 @@ import { Contributors } from "../../topics/loc/contributors.js";
 import { LOC_ARGS, LOC_EXCLUSIONS, LOC_FLAGS } from "../../topics/loc/flags.js";
 import { Loc } from "../../topics/loc/loc.js";
 
-export default class LocAuthors extends SwissCommand {
+class LocAuthors extends SwissCommand {
     static override args = LOC_ARGS;
 
     static override description = `List who has committed to a git repo, with the lines each person added and removed.
@@ -122,3 +122,5 @@ ${LOC_EXCLUSIONS} Commits that only change those files aren't listed.`;
         );
     }
 }
+
+export default LocAuthors;

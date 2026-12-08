@@ -2,7 +2,7 @@ import { Flags } from "@oclif/core";
 import { GEN_FLAGS, GenCommand } from "../../topics/gen/command.js";
 import { Generators } from "../../topics/gen/generators.js";
 
-export default class GenSecret extends GenCommand {
+class GenSecret extends GenCommand {
     static override description = `Generate random secrets, like signing keys and API tokens.
 
 They're random bytes from a cryptographically secure generator, encoded as hex or base64. 32 bytes (256 bits) suits most keys, like JWT and session secrets.`;
@@ -40,3 +40,5 @@ They're random bytes from a cryptographically secure generator, encoded as hex o
         );
     }
 }
+
+export default GenSecret;

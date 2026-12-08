@@ -1,3 +1,4 @@
+import { first, range } from "lodash-es";
 import { afterEach, describe, expect, it, vi } from "vitest";
 import { CommandError } from "../../shared/exec.js";
 import { GitHub } from "../../shared/git/github.js";
@@ -134,7 +135,7 @@ describe("Changelog", () => {
         });
 
         it("caps the list and counts the rest", () => {
-            const commits = Array.from({ length: 52 }, (_, i) => ({
+            const commits = range(52).map((i) => ({
                 sha: `sha${i}`,
                 subject: `commit ${i}`,
             }));
@@ -142,7 +143,7 @@ describe("Changelog", () => {
             const result = Changelog.format(REPO, commits, COMPARE_URL);
 
             const lines = result.split("\n");
-            expect(lines[0]).toBe(
+            expect(first(lines)).toBe(
                 "- commit 51 ([`sha51`](https://github.com/acme/cats/commit/sha51))"
             );
             expect(lines[50]).toBe("- …and 2 more");

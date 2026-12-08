@@ -1,3 +1,4 @@
+import { isEmpty } from "lodash-es";
 import { styleText } from "node:util";
 import type { JqOptions } from "./jq.js";
 import { SwissCommand } from "../../shared/command.js";
@@ -25,7 +26,7 @@ abstract class JqRecipeCommand extends SwissCommand {
                 `${styleText("dim", "jq:", { stream: process.stderr })} ${filter}`
             );
             const output = await Jq.run(input, filter, recipe.options);
-            if (output !== "") {
+            if (!isEmpty(output)) {
                 this.log(output);
             }
         } catch (error) {

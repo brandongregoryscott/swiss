@@ -19,7 +19,7 @@ type PlannedRepo = {
     repo: OrgRepo;
 };
 
-export default class OrgBump extends SwissCommand {
+class OrgBump extends SwissCommand {
     static override args = {
         package: Args.string({
             description: "The npm package to bump, like @acme/ui",
@@ -253,3 +253,5 @@ Repos are scanned from the org's clones under rootDir; run \`<%= config.bin %> o
         }
     }
 }
+
+export default OrgBump;

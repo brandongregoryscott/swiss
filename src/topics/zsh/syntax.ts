@@ -1,4 +1,4 @@
-import { last } from "lodash-es";
+import { first, isEmpty, last } from "lodash-es";
 // Just enough of zsh's syntax to find the aliases, functions, variables, PATH changes and sourced files in
 // startup files, and to know which of them can be changed without touching anything else.
 import Parser from "tree-sitter";
@@ -76,6 +76,17 @@ type ZshDocument = {
     trailingNewline: boolean;
 };
 
+type FoundStatement = {
+    node: SyntaxNode;
+    // The only definition in its command, so changing or removing it touches nothing else.
+    single: boolean;
+    statement: DistributiveOmit<ZshStatement, keyof StatementBase>;
+};
+
+type DistributiveOmit<T, K extends PropertyKey> = T extends unknown
+    ? Omit<T, K>
+    : never;
+
 const NAME_PATTERN = /^[A-Za-z_]\w*$/;
 // Alias names can hold most characters, but not ones the shell would split on or expand.
 const ALIAS_NAME_PATTERN = /^[^\s=$`'"\\;&|()<>]+$/;
@@ -117,7 +128,7 @@ class ZshSyntax {
 
     static parse(text: string): ZshDocument {
         const eol = text.includes("\r\n") ? "\r\n" : "\n";
-        const trailingNewline = text === "" || text.endsWith("\n");
+        const trailingNewline = isEmpty(text) || text.endsWith("\n");
         const lines = text.split(/\r?\n/);
         if (trailingNewline) {
             lines.pop();
@@ -143,7 +154,9 @@ class ZshSyntax {
 
     static serialize(doc: ZshDocument): string {
         const text = doc.lines.join(doc.eol);
-        return doc.trailingNewline && text !== "" ? `${text}${doc.eol}` : text;
+        return doc.trailingNewline && !isEmpty(text)
+            ? `${text}${doc.eol}`
+            : text;
     }
 
     static statements(doc: ZshDocument): ZshStatement[] {
@@ -156,17 +169,6 @@ class ZshSyntax {
         return statements;
     }
 }
-
-type FoundStatement = {
-    node: SyntaxNode;
-    // The only definition in its command, so changing or removing it touches nothing else.
-    single: boolean;
-    statement: DistributiveOmit<ZshStatement, keyof StatementBase>;
-};
-
-type DistributiveOmit<T, K extends PropertyKey> = T extends unknown
-    ? Omit<T, K>
-    : never;
 
 function collect(
     node: SyntaxNode,
@@ -271,7 +273,7 @@ function readCommand(node: SyntaxNode): FoundStatement[] {
     const words = adjacentGroups(node.childrenForFieldName("argument"));
     if (command === "alias") {
         const definitions = words
-            .filter((word) => !word[0]!.text.startsWith("-"))
+            .filter((word) => !first(word)!.text.startsWith("-"))
             .map((word) => readAlias(word))
             .filter((found) => found != null);
         return definitions.map((statement) => ({
@@ -280,12 +282,13 @@ function readCommand(node: SyntaxNode): FoundStatement[] {
             statement,
         }));
     }
-    if ((command === "source" || command === ".") && words[0] != null) {
+    const target = first(words);
+    if ((command === "source" || command === ".") && target != null) {
         return [
             {
                 node,
                 single: false,
-                statement: { kind: "source", target: valueOf(words[0]) },
+                statement: { kind: "source", target: valueOf(target) },
             },
         ];
     }
@@ -298,22 +301,23 @@ function readAlias(
     const pieces = word.flatMap((node) =>
         node.type === "concatenation" ? node.children : [node]
     );
-    const [first, ...rest] = pieces;
-    const equals = first?.type === "word" ? first.text.indexOf("=") : -1;
-    if (first == null || equals <= 0) {
+    const [firstPiece, ...rest] = pieces;
+    const equals =
+        firstPiece?.type === "word" ? firstPiece.text.indexOf("=") : -1;
+    if (firstPiece == null || equals <= 0) {
         return null;
     }
-    const name = first.text.slice(0, equals);
+    const name = firstPiece.text.slice(0, equals);
     if (!ZshSyntax.isAliasName(name)) {
         return null;
     }
     return {
         kind: "alias",
         name,
-        value: unescape(first.text.slice(equals + 1)) + valueOf(rest),
+        value: unescape(firstPiece.text.slice(equals + 1)) + valueOf(rest),
         valueSpan: {
             end: last(pieces)!.endPosition.column,
-            start: first.startPosition.column + equals + 1,
+            start: firstPiece.startPosition.column + equals + 1,
         },
     };
 }

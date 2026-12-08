@@ -1,3 +1,4 @@
+import { first } from "lodash-es";
 import { PassThrough } from "node:stream";
 import { describe, expect, it } from "vitest";
 import { TableGrid } from "./grid.js";
@@ -72,7 +73,7 @@ describe("TableGrid", () => {
         grid.next();
         grid.type("After");
 
-        expect(grid.table.rows[0]).toEqual(["Before", "After"]);
+        expect(first(grid.table.rows)).toEqual(["Before", "After"]);
     });
 
     it("moves with the arrows, stopping at the edges", () => {
@@ -153,7 +154,7 @@ describe("TableGrid", () => {
         const seen = [];
         for (let step = 0; step < 4; step++) {
             grid.alignColumn();
-            seen.push(grid.table.alignments[0]);
+            seen.push(first(grid.table.alignments));
         }
 
         expect(seen).toEqual(["left", "center", "right", "none"]);

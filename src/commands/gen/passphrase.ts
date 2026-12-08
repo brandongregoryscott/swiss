@@ -2,7 +2,7 @@ import { Flags } from "@oclif/core";
 import { GEN_FLAGS, GenCommand } from "../../topics/gen/command.js";
 import { Generators } from "../../topics/gen/generators.js";
 
-export default class GenPassphrase extends GenCommand {
+class GenPassphrase extends GenCommand {
     static override description = `Generate memorable random passphrases, like red_PANDA.jumpsLONGINGLY7.
 
 Each word is picked at random from the EFF's list of 7,775 easy-to-type words, using a cryptographically secure generator. By default every word is lowercase, UPPERCASE or Titlecase at random and every gap has a random separator (_ . - or a digit), so a passphrase is longer to guess than its words alone. The strength in bits is printed to stderr: 64 is strong for most accounts, and 80 or more is overkill.`;
@@ -62,3 +62,5 @@ Each word is picked at random from the EFF's list of 7,775 easy-to-type words, u
         );
     }
 }
+
+export default GenPassphrase;

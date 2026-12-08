@@ -8,7 +8,7 @@ import { Loc } from "../../topics/loc/loc.js";
 
 const GROUPINGS: LocGrouping[] = ["language", "directory"];
 
-export default class LocCommand extends SwissCommand {
+class LocCommand extends SwissCommand {
     static override args = LOC_ARGS;
 
     static override description = `Count the lines in a git repo's files, by language or by top-level directory.
@@ -96,3 +96,5 @@ function formatPercent(lines: number, total: number): string {
     const percent = (lines / total) * 100;
     return percent < 1 && percent > 0 ? "<1%" : `${Math.round(percent)}%`;
 }
+
+export default LocCommand;

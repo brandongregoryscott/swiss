@@ -8,7 +8,7 @@ import {
 } from "../../../shared/command.js";
 import { ZshStartup } from "../../../topics/zsh/startup.js";
 
-export default class ZshEnvUnset extends SwissCommand {
+class ZshEnvUnset extends SwissCommand {
     static override aliases = ["zsh:env:rm"];
 
     static override cancelled = "Nothing removed";
@@ -78,3 +78,5 @@ ${ZshStartup.FILES_HELP}`;
         });
     }
 }
+
+export default ZshEnvUnset;

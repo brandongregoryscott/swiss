@@ -4,13 +4,6 @@ import { Ffmpeg } from "./ffmpeg.js";
 
 type Side = "left" | "right";
 
-const SIDES: readonly Side[] = ["left", "right"];
-
-// How far below the louder channel the quieter one has to be for a stereo file to count as
-// one-sided: recorded in stereo with one side empty. A wide mix keeps its channels within a few
-// dB of each other, and a dead side with only noise on it is 40 dB or more down.
-const ONE_SIDED_DB = 20;
-
 // Where a stereo file's two sides come from, by kind:
 // - stereo: already stereo, with sound on both sides, so there's nothing to do
 // - mono: a mono file, copied onto both sides
@@ -37,13 +30,22 @@ type Normalization =
     | { gain: number; reached: null | number; status: "gain" }
     | { reason: string; status: "skipped" };
 
-// Gains smaller than this, in dB, aren't worth re-encoding a file for.
-const NEGLIGIBLE_GAIN_DB = 0.1;
-
 // A file that's mono or stereo, which are the only kinds these commands handle.
 type Channels = 1 | 2;
 
 // What the audio commands run, worked out here so it can be tested without ffmpeg.
+type OutputPathParams = { extension?: string; suffix?: string };
+
+const SIDES: readonly Side[] = ["left", "right"];
+
+// How far below the louder channel the quieter one has to be for a stereo file to count as
+// one-sided: recorded in stereo with one side empty. A wide mix keeps its channels within a few
+// dB of each other, and a dead side with only noise on it is 40 dB or more down.
+const ONE_SIDED_DB = 20;
+
+// Gains smaller than this, in dB, aren't worth re-encoding a file for.
+const NEGLIGIBLE_GAIN_DB = 0.1;
+
 class Audio {
     static readonly ONE_SIDED_DB = ONE_SIDED_DB;
 
@@ -136,9 +138,12 @@ class Audio {
     // when it can't reach the target without clipping. Instead the gain stops where the true
     // peak reaches the ceiling, and says so.
     static normalization(
-        { lufs, truePeak }: Loudness,
-        { ceiling, mode, target }: NormalizeTarget
+        loudness: Loudness,
+        normalizeTarget: NormalizeTarget
     ): Normalization {
+        const { lufs, truePeak } = loudness;
+        const { ceiling, mode, target } = normalizeTarget;
+
         if (truePeak == null) {
             return { reason: "it's silent", status: "skipped" };
         }
@@ -175,10 +180,9 @@ class Audio {
 
     // The file next to input named with suffix, like song-left.wav, in extension's format when
     // it's given, like ".wav".
-    static outputPath(
-        input: string,
-        { extension, suffix = "" }: { extension?: string; suffix?: string }
-    ): string {
+    static outputPath(input: string, options: OutputPathParams): string {
+        const { extension, suffix = "" } = options;
+
         const { dir, ext, name } = path.parse(input);
         return path.join(dir, `${name}${suffix}${extension ?? ext}`);
     }
@@ -187,8 +191,10 @@ class Audio {
     static splitArgs(
         input: string,
         source: StreamInfo,
-        [left, right]: [string, string]
+        outputs: [string, string]
     ): string[] {
+        const [left, right] = outputs;
+
         return [
             "-i",
             input,

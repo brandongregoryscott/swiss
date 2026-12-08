@@ -1,7 +1,5 @@
-import { isArray, sortBy } from "lodash-es";
+import { isArray, isEmpty, sortBy } from "lodash-es";
 import { UserError } from "../../shared/errors.js";
-
-class JsonPathsError extends UserError {}
 
 type JsonType = "array" | "boolean" | "null" | "number" | "object" | "string";
 
@@ -30,7 +28,7 @@ class JsonPaths {
         }
         return [...paths].map(([path, info]) => ({
             example: info.example,
-            path: path === "" ? "." : path,
+            path: isEmpty(path) ? "." : path,
             types: sortBy([...info.types]),
         }));
     }
@@ -42,7 +40,7 @@ class JsonPaths {
         } catch {
             // Fall through to newline-delimited JSON.
         }
-        const lines = text.split("\n").filter((line) => line.trim() !== "");
+        const lines = text.split("\n").filter((line) => !isEmpty(line.trim()));
         try {
             return lines.map((line) => JSON.parse(line) as unknown);
         } catch {
@@ -58,6 +56,8 @@ class JsonPaths {
     }
 }
 
+class JsonPathsError extends UserError {}
+
 function walk(value: unknown, path: string, paths: Map<string, PathInfo>) {
     const type = typeOf(value);
     let info = paths.get(path);
@@ -68,7 +68,7 @@ function walk(value: unknown, path: string, paths: Map<string, PathInfo>) {
     info.types.add(type);
 
     if (isArray(value)) {
-        const elementPath = path === "" ? ".[]" : `${path}[]`;
+        const elementPath = isEmpty(path) ? ".[]" : `${path}[]`;
         for (const element of value.slice(0, MAX_ARRAY_ELEMENTS)) {
             walk(element, elementPath, paths);
         }
@@ -79,7 +79,7 @@ function walk(value: unknown, path: string, paths: Map<string, PathInfo>) {
             const segment = JsonPaths.segment(key);
             walk(
                 child,
-                path === "" ? `.${segment}` : `${path}.${segment}`,
+                isEmpty(path) ? `.${segment}` : `${path}.${segment}`,
                 paths
             );
         }

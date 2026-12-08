@@ -1,11 +1,11 @@
-import { isEmpty, sumBy } from "lodash-es";
+import { first, isEmpty, sumBy } from "lodash-es";
 import path from "node:path";
 import { SwissCommand } from "../../shared/command.js";
 import { Text } from "../../shared/text.js";
 import { EnvFiles } from "../../topics/env/files.js";
 import { ENV_DIR_FLAG } from "../../topics/env/flags.js";
 
-export default class EnvCheck extends SwissCommand {
+class EnvCheck extends SwissCommand {
     static override description = `Check each app's env files against its .env.example, to find the variables you still need to set.
 
 Every .env.example, .env.sample or .env.template under the git repo's root (or --dir) is compared with the files it describes in the same directory. .env.example describes .env and .env.local, and a variable set in either counts. One for a specific environment, like .env.production.example, describes .env.production.
@@ -46,7 +46,7 @@ Exits with 1 when anything is missing, so it can run before starting the apps.`;
                 this.log("");
             }
             const described = isEmpty(report.files)
-                ? `${report.names[0]} (doesn't exist)`
+                ? `${first(report.names)} (doesn't exist)`
                 : report.files
                       .map((file) => path.basename(file.path))
                       .join(", ");
@@ -79,3 +79,5 @@ Exits with 1 when anything is missing, so it can run before starting the apps.`;
         }
     }
 }
+
+export default EnvCheck;

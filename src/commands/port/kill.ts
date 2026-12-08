@@ -5,7 +5,7 @@ import { SwissCommand } from "../../shared/command.js";
 import { Text } from "../../shared/text.js";
 import { Ports } from "../../topics/port/ports.js";
 
-export default class PortKill extends SwissCommand {
+class PortKill extends SwissCommand {
     static override cancelled = "Nothing stopped";
 
     static override description = `Stop the processes listening on one or more TCP ports.
@@ -108,3 +108,5 @@ A process listening on several of the ports is only stopped once. Processes owne
         }
     }
 }
+
+export default PortKill;

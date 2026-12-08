@@ -36,7 +36,10 @@ type ParsedDate = {
     notes: string[];
 };
 
-class DateInputError extends UserError {}
+type SplitArgsResult = { input: string; offsets: string[] };
+
+// A length of time as amounts of each unit, negative when it goes backwards.
+type Span = Array<{ amount: number; unit: "milliseconds" | keyof Duration }>;
 
 const DATE_FIELDS: DateField[] = [
     "iso",
@@ -94,7 +97,6 @@ const OFFSET_UNITS: Record<string, "milliseconds" | keyof Duration> = {
     w: "weeks",
     y: "years",
 };
-
 // Units in the order they're listed in a compact duration, like 1y 2mo 3d 4h 5m 6s.
 const DURATION_UNITS: Array<[keyof Duration, string]> = [
     ["years", "y"],
@@ -106,12 +108,8 @@ const DURATION_UNITS: Array<[keyof Duration, string]> = [
 ];
 
 const MS_PER_HOUR = 3_600_000;
+
 const MS_PER_DAY = 24 * MS_PER_HOUR;
-
-type SplitArgsResult = { input: string; offsets: string[] };
-
-// A length of time as amounts of each unit, negative when it goes backwards.
-type Span = Array<{ amount: number; unit: "milliseconds" | keyof Duration }>;
 
 class Dates {
     static readonly DATE_FIELDS = DATE_FIELDS;
@@ -318,6 +316,8 @@ class Dates {
     }
 }
 
+class DateInputError extends UserError {}
+
 function parseKeyword(input: string, options: DateOptions): Date | null {
     const today = () => startOfDay(options.now, { in: tz(options.timeZone) });
     switch (input) {
@@ -359,7 +359,7 @@ function parseEpoch(input: string, unit: EpochUnit | undefined): ParsedDate {
     const nanos =
         BigInt(whole) * nanosPerUnit +
         (whole.startsWith("-") ? -1n : 1n) *
-            ((BigInt(fractionDigits === "" ? "0" : fractionDigits) *
+            ((BigInt(isEmpty(fractionDigits) ? "0" : fractionDigits) *
                 nanosPerUnit) /
                 10n ** BigInt(fractionDigits.length));
     const date = new Date(Number(nanos / NANOS_PER_UNIT.ms));
