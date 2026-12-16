@@ -69,9 +69,6 @@ ${OrgConfigSection.HELP}`;
         const config = await OrgConfigSection.load(this.config.configDir);
 
         const list = await OrgRepos.list(config);
-        if (list.truncated) {
-            this.warn(OrgRepos.limitWarning(config));
-        }
 
         const repos = list.selected;
         if (isEmpty(repos)) {

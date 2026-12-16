@@ -124,9 +124,6 @@ Repos are scanned from the org's clones under rootDir; run \`<%= config.bin %> o
         );
 
         const list = await OrgRepos.list(config);
-        if (list.truncated) {
-            this.warn(OrgRepos.limitWarning(config));
-        }
         const repos = list.selected.filter(
             (repo) =>
                 flags.repo == null || IgnoreList.matches(repo.name, flags.repo)

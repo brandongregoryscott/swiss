@@ -1,9 +1,7 @@
-import { range } from "lodash-es";
 import { describe, expect, it } from "vitest";
 import type { OrgConfig } from "../../shared/config/org-config.js";
 import type { OrgRepo } from "../../shared/git/github.js";
 import { CommandError } from "../../shared/exec.js";
-import { GitHub } from "../../shared/git/github.js";
 import { OrgRepos, OrgReposError } from "./repos.js";
 
 const config: OrgConfig = {
@@ -37,7 +35,6 @@ describe("OrgRepos", () => {
                 "Sandbox-Playground",
                 "zeta",
             ]);
-            expect(list.truncated).toBe(false);
         });
 
         it("matches ignore entries as case-insensitive globs against the whole name", async () => {
@@ -71,19 +68,6 @@ describe("OrgRepos", () => {
             );
 
             expect(names(list.selected)).toEqual(["old", "upstream-copy"]);
-        });
-
-        it("says when gh's limit may have cut the list short", async () => {
-            const repos = range(GitHub.REPO_LIST_LIMIT).map((index) =>
-                fakeRepo(`repo-${index}`)
-            );
-
-            const list = await OrgRepos.list(config, source(repos));
-
-            expect(list.truncated).toBe(true);
-            expect(OrgRepos.limitWarning(config)).toBe(
-                "acme has at least 1000 repos; only the first 1000 were listed"
-            );
         });
 
         it("explains a failed listing, but lets bugs through", async () => {

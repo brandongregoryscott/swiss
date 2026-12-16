@@ -231,9 +231,6 @@ ${OrgConfigSection.HELP}`;
             if (!listed) {
                 progress.stop(`Found ${list.listed} repos in ${config.name}`);
             }
-            if (list.truncated) {
-                this.terminal.prompts.log.warn(OrgRepos.limitWarning(config));
-            }
             return list;
         } catch (error) {
             if (!(error instanceof OrgReposError)) {

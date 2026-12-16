@@ -25,8 +25,6 @@ type OrgRepoList = {
     // Not left out by skipArchived or skipForks, sorted by name. What the ignore list is chosen
     // from.
     syncable: OrgRepo[];
-    // gh lists at most GitHub.REPO_LIST_LIMIT repos, so there may be more.
-    truncated: boolean;
 };
 
 class OrgReposError extends UserError {}
@@ -43,11 +41,6 @@ class OrgRepos {
             list: (org, scmHost) =>
                 lists.get(key(org, scmHost), () => source(org, scmHost)),
         };
-    }
-
-    // What to warn about when the list was cut short.
-    static limitWarning(config: OrgConfig): string {
-        return `${config.name} has at least ${GitHub.REPO_LIST_LIMIT} repos; only the first ${GitHub.REPO_LIST_LIMIT} were listed`;
     }
 
     // The org's repos, sorted into the ones swiss can sync and the ones it works on.
@@ -77,7 +70,6 @@ class OrgRepos {
                 (repo) => !IgnoreList.matches(repo.name, config.ignore)
             ),
             syncable,
-            truncated: repos.length >= GitHub.REPO_LIST_LIMIT,
         };
     }
 }

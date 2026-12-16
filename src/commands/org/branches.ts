@@ -99,9 +99,6 @@ Uses the same "${OrgConfigSection.NAME}" settings as \`org sync\`; see \`<%= con
         );
 
         const list = await OrgRepos.list(config);
-        if (list.truncated) {
-            this.warn(OrgRepos.limitWarning(config));
-        }
         const repos = list.selected;
         let cleanups: RepoCleanup[] = [];
         await Concurrency.inOrder(

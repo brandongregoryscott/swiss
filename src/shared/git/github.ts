@@ -27,13 +27,13 @@ type GitHubRepo = {
     owner: string;
 };
 
-type GhRepo = {
-    defaultBranchRef: { name: string } | null;
-    isArchived: boolean;
-    isFork: boolean;
+type GhRestRepo = {
+    archived: boolean;
+    default_branch: null | string;
+    fork: boolean;
+    html_url: string;
     name: string;
-    sshUrl: string;
-    url: string;
+    ssh_url: string;
 };
 
 type CommitSummary = {
@@ -201,15 +201,7 @@ class GitHub {
     ): Promise<OrgRepo[]> {
         const output = await Exec.run(
             "gh",
-            [
-                "repo",
-                "list",
-                org,
-                "--limit",
-                String(GitHub.REPO_LIST_LIMIT),
-                "--json",
-                "name,sshUrl,url,isArchived,isFork,defaultBranchRef",
-            ],
+            ["api", "--paginate", "--slurp", `orgs/${org}/repos?per_page=100`],
             { env: { GH_HOST: scmHost } }
         );
         return GitHub.parseOrgRepos(output);
@@ -229,17 +221,21 @@ class GitHub {
         return JSON.parse(output) as OwnedRepo[];
     }
 
-    // The repos in gh repo list's JSON, with the fields listOrgRepos asks for.
+    // The repos in gh api's slurped pages of GET /orgs/{org}/repos.
     static parseOrgRepos(output: string): OrgRepo[] {
         const parsed: unknown = JSON.parse(output);
-        if (!isArray(parsed)) {
+        if (!isArray(parsed) || !parsed.every(isArray)) {
             throw new CommandError(
-                "gh repo list didn't return a list of repos; is gh up to date?"
+                "gh api didn't return pages of repos; is gh up to date?"
             );
         }
-        return (parsed as GhRepo[]).map(({ defaultBranchRef, ...repo }) => ({
-            ...repo,
-            defaultBranch: defaultBranchRef?.name ?? null,
+        return (parsed as GhRestRepo[][]).flat().map((repo) => ({
+            defaultBranch: repo.default_branch,
+            isArchived: repo.archived,
+            isFork: repo.fork,
+            name: repo.name,
+            sshUrl: repo.ssh_url,
+            url: repo.html_url,
         }));
     }
 
