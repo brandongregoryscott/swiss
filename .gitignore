@@ -1,3 +1,6 @@
 node_modules
 dist
 *.tsbuildinfo
+
+assets/skills/my-voice/.env
+assets/skills/my-voice/.samples.json
