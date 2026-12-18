@@ -73,6 +73,7 @@ describe("GitHub.parsePullRequestSearch", () => {
                         number: 7,
                         repository_url:
                             "https://api.github.com/repos/acme/widget",
+                        updated_at: "2024-06-03T12:00:00Z",
                         user: { login: "ada", type: "User" },
                     },
                 ],
@@ -86,6 +87,7 @@ describe("GitHub.parsePullRequestSearch", () => {
                         number: 3,
                         repository_url:
                             "https://ghe.example.com/api/v3/repos/acme/gadget",
+                        updated_at: "2024-06-04T12:00:00Z",
                         user: null,
                     },
                 ],
@@ -101,6 +103,7 @@ describe("GitHub.parsePullRequestSearch", () => {
                 createdAt: "2024-06-01T12:00:00Z",
                 number: 7,
                 repo: "widget",
+                updatedAt: "2024-06-03T12:00:00Z",
                 url: "https://github.com/acme/widget/pull/7",
             },
             {
@@ -108,6 +111,7 @@ describe("GitHub.parsePullRequestSearch", () => {
                 createdAt: "2024-06-02T12:00:00Z",
                 number: 3,
                 repo: "gadget",
+                updatedAt: "2024-06-04T12:00:00Z",
                 url: "https://ghe.example.com/acme/gadget/pull/3",
             },
         ]);

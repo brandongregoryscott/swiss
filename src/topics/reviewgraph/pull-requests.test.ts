@@ -128,6 +128,7 @@ function pullRequest(repo: string, number: number): PullRequestSummary {
         createdAt: "2024-06-01T12:00:00Z",
         number,
         repo,
+        updatedAt: "2024-06-02T12:00:00Z",
         url: `https://github.com/acme/${repo}/pull/${number}`,
     };
 }

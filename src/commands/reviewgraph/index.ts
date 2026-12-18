@@ -9,8 +9,10 @@ import { UserError } from "../../shared/errors.js";
 import { GitHub } from "../../shared/git/github.js";
 import { Text } from "../../shared/text.js";
 import { ReviewChart } from "../../topics/reviewgraph/chart.js";
+import { ReviewDiagram } from "../../topics/reviewgraph/diagram.js";
 import { PullRequests } from "../../topics/reviewgraph/pull-requests.js";
 import { ReviewGraph } from "../../topics/reviewgraph/review-graph.js";
+import { TimelineCache } from "../../topics/reviewgraph/timeline-cache.js";
 
 const DEFAULT_COLUMNS = 80;
 
@@ -18,6 +20,8 @@ class ReviewGraphCommand extends SwissCommand {
     static override description = `Show who's reviewing pull requests across the org, and whose they review.
 
 Every pull request in the org updated in the window is found with GitHub's search, and its timeline is read for the reviews submitted and the review requests made in the window. Everything goes through gh's REST API, so it doesn't use up the GraphQL rate limit, but it takes one request per pull request against the 5,000 an hour gh gets, and stops before reading any when there aren't enough left.
+
+Timelines are cached, so running it again only reads pull requests updated since they were cached. Pass --refresh to read them all again.
 
 For each person:
 
@@ -31,7 +35,7 @@ ${Text.definitionList([
     ],
 ])}
 
-Then each reviewer and author pair, with how many of the author's pull requests the reviewer reviewed.
+Then each reviewer and author pair, with how many of the author's pull requests the reviewer reviewed. Pass --mermaid to draw the pairs as a Mermaid flowchart instead.
 
 Reviewing a pull request several times counts once, as does being asked to more than once. Authors replying on their own pull requests don't count as reviewing them, and requests for a team don't count toward anyone's REQUESTED. Reviews and requests by bots, like Copilot, are left out unless --bots is passed; pull requests bots open still count.
 
@@ -42,6 +46,12 @@ Repos the org's ignore list matches are left out. Uses the same "${OrgConfigSect
         {
             command: "<%= config.bin %> <%= command.id %> --since 2w",
             description: "Look back two weeks",
+        },
+        {
+            command:
+                "<%= config.bin %> <%= command.id %> --mermaid --min 3 > reviews.mmd",
+            description:
+                "Save the pairs with at least three pull requests as a Mermaid flowchart",
         },
         {
             command:
@@ -62,6 +72,20 @@ Repos the org's ignore list matches are left out. Uses the same "${OrgConfigSect
         }),
         json: Flags.boolean({
             description: "Print JSON, for piping to jq",
+            exclusive: ["mermaid"],
+        }),
+        mermaid: Flags.boolean({
+            description: "Print who reviews whom as a Mermaid flowchart",
+            exclusive: ["json"],
+        }),
+        min: Flags.integer({
+            default: 1,
+            description:
+                "Leave out reviewer and author pairs with fewer pull requests than this",
+            min: 1,
+        }),
+        refresh: Flags.boolean({
+            description: "Read every timeline again instead of using the cache",
         }),
         since: Flags.string({
             char: "s",
@@ -93,11 +117,21 @@ Repos the org's ignore list matches are left out. Uses the same "${OrgConfigSect
             throw error;
         });
 
-        const rateLimit = await GitHub.rateLimit(config.scmHost);
-        if (rateLimit != null && rateLimit.remaining < pullRequests.length) {
+        const cache = await TimelineCache.load(
+            TimelineCache.file(this.config.cacheDir, config)
+        );
+        if (flags.refresh) {
+            cache.forget(pullRequests);
+        }
+        const uncached = pullRequests.filter(
+            (pullRequest) => cache.get(pullRequest) == null
+        ).length;
+        const rateLimit =
+            uncached === 0 ? null : await GitHub.rateLimit(config.scmHost);
+        if (rateLimit != null && rateLimit.remaining < uncached) {
             progress.clear();
             throw new UserError(
-                `Reading ${Text.pluralize(pullRequests.length, "pull request")} takes as many requests, but only ${Text.number(rateLimit.remaining)} are left until ${format(rateLimit.reset, "HH:mm")}; try a shorter --since`
+                `Reading ${Text.pluralize(uncached, "pull request")} takes as many requests, but only ${Text.number(rateLimit.remaining)} are left until ${format(rateLimit.reset, "HH:mm")}; try a shorter --since`
             );
         }
 
@@ -105,13 +139,15 @@ Repos the org's ignore list matches are left out. Uses the same "${OrgConfigSect
             pullRequests,
             flags.concurrency,
             async (pullRequest) => ({
-                events: await GitHub.reviewEvents(
-                    {
-                        host: config.scmHost,
-                        name: pullRequest.repo,
-                        owner: config.name,
-                    },
-                    pullRequest.number
+                events: await cache.events(pullRequest, () =>
+                    GitHub.reviewEvents(
+                        {
+                            host: config.scmHost,
+                            name: pullRequest.repo,
+                            owner: config.name,
+                        },
+                        pullRequest.number
+                    )
                 ),
                 pullRequest,
             }),
@@ -120,7 +156,10 @@ Repos the org's ignore list matches are left out. Uses the same "${OrgConfigSect
                     `Reading reviews on ${Text.number(index + 1)} of ${Text.pluralize(pullRequests.length, "pull request")}`
                 );
             }
-        ).finally(() => progress.clear());
+        ).finally(async () => {
+            progress.clear();
+            await cache.save(now);
+        });
 
         if (incomplete) {
             this.warn(
@@ -128,11 +167,16 @@ Repos the org's ignore list matches are left out. Uses the same "${OrgConfigSect
             );
         }
 
-        const graph = ReviewGraph.build(reviewed, { bots: flags.bots, since });
+        const built = ReviewGraph.build(reviewed, { bots: flags.bots, since });
+        const graph = {
+            ...built,
+            pairs: built.pairs.filter((pair) => pair.pullRequests >= flags.min),
+        };
         if (flags.json) {
             this.log(
                 JSON.stringify(
                     {
+                        cached: cache.hits,
                         org: config.name,
                         pullRequests: pullRequests.length,
                         since: since.toISOString(),
@@ -142,6 +186,10 @@ Repos the org's ignore list matches are left out. Uses the same "${OrgConfigSect
                     2
                 )
             );
+            return;
+        }
+        if (flags.mermaid) {
+            this.log(ReviewDiagram.mermaid(graph));
             return;
         }
         if (isEmpty(graph.people)) {
@@ -167,7 +215,7 @@ Repos the org's ignore list matches are left out. Uses the same "${OrgConfigSect
         this.log(
             this.style(
                 "dim",
-                `\n${Text.pluralize(pullRequests.length, "pull request")} in ${config.name} updated since ${sinceLabel}`
+                `\n${Text.pluralize(pullRequests.length, "pull request")} in ${config.name} updated since ${sinceLabel}, ${Text.number(cache.hits)} read from the cache`
             )
         );
     }

@@ -2695,13 +2695,16 @@ Show who's reviewing pull requests across the org, and whose they review.
 
 ```
 USAGE
-  $ swiss reviewgraph [--bots] [-c <value>] [--json] [-s <value>]
+  $ swiss reviewgraph [--bots] [-c <value>] [--json | --mermaid] [--min <value>] [--refresh] [-s <value>]
 
 FLAGS
   -c, --concurrency=<value>  [default: 8] Number of pull requests to read at once
   -s, --since=<value>        [default: 1mo] How far back to look, like 1mo, 30d or 2w
       --bots                 Count reviews and review requests by bots too
       --json                 Print JSON, for piping to jq
+      --mermaid              Print who reviews whom as a Mermaid flowchart
+      --min=<value>          [default: 1] Leave out reviewer and author pairs with fewer pull requests than this
+      --refresh              Read every timeline again instead of using the cache
 
 DESCRIPTION
   Show who's reviewing pull requests across the org, and whose they review.
@@ -2711,6 +2714,9 @@ DESCRIPTION
   up the GraphQL rate limit, but it takes one request per pull request against the 5,000 an hour gh gets, and stops
   before reading any when there aren't enough left.
 
+  Timelines are cached, so running it again only reads pull requests updated since they were cached. Pass --refresh to
+  read them all again.
+
   For each person:
 
   REVIEWED   Pull requests they reviewed
@@ -2718,7 +2724,8 @@ DESCRIPTION
   AUTHORED   Pull requests they opened
   RECEIVED   Reviews on their pull requests, one per reviewer per pull request
 
-  Then each reviewer and author pair, with how many of the author's pull requests the reviewer reviewed.
+  Then each reviewer and author pair, with how many of the author's pull requests the reviewer reviewed. Pass --mermaid
+  to draw the pairs as a Mermaid flowchart instead.
 
   Reviewing a pull request several times counts once, as does being asked to more than once. Authors replying on their
   own pull requests don't count as reviewing them, and requests for a team don't count toward anyone's REQUESTED.
@@ -2733,6 +2740,10 @@ EXAMPLES
   Look back two weeks
 
     $ swiss reviewgraph --since 2w
+
+  Save the pairs with at least three pull requests as a Mermaid flowchart
+
+    $ swiss reviewgraph --mermaid --min 3 > reviews.mmd
 
   Print the five busiest reviewer and author pairs
 

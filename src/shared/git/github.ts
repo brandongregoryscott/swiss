@@ -46,6 +46,7 @@ type PullRequestSummary = {
     createdAt: string;
     number: number;
     repo: string;
+    updatedAt: string;
     url: string;
 };
 
@@ -69,6 +70,7 @@ type GhSearchPage = {
         html_url: string;
         number: number;
         repository_url: string;
+        updated_at: string;
         user: GhRestUser | null;
     }>;
 };
@@ -317,6 +319,7 @@ class GitHub {
                 createdAt: item.created_at,
                 number: item.number,
                 repo: last(item.repository_url.split("/"))!,
+                updatedAt: item.updated_at,
                 url: item.html_url,
             }))
         );

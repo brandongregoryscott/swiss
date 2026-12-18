@@ -204,6 +204,7 @@ function pullRequest(
             createdAt,
             number,
             repo: "widget",
+            updatedAt: "2024-06-05T12:00:00Z",
             url: `https://github.com/acme/widget/pull/${number}`,
         },
     };
