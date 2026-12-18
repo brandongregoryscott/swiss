@@ -2703,7 +2703,7 @@ FLAGS
       --bots                 Count reviews and review requests by bots too
       --json                 Print JSON, for piping to jq
       --min=<value>          [default: 1] Leave out reviewer and author pairs with fewer pull requests than this
-      --refresh              Read every timeline again instead of using the cache
+      --refresh              Search and read every timeline again instead of using the cache
 
 DESCRIPTION
   Show who's reviewing pull requests across the org, and whose they review.
@@ -2713,8 +2713,10 @@ DESCRIPTION
   up the GraphQL rate limit, but it takes one request per pull request against the 5,000 an hour gh gets, and stops
   before reading any when there aren't enough left.
 
-  Timelines are cached, so running it again only reads pull requests updated since they were cached. Pass --refresh to
-  read them all again.
+  Search results and timelines are cached, so running it again only searches for pull requests updated since the last
+  run, and only reads the timelines of ones updated since they were cached. Pass --refresh to search and read them all
+  again. When GitHub's search rate limit of 30 requests a minute runs out, which a first run looking back a few months
+  can do, it waits for the limit to reset.
 
   For each person:
 

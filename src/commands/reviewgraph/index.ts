@@ -8,10 +8,10 @@ import { Dates } from "../../shared/dates/dates.js";
 import { UserError } from "../../shared/errors.js";
 import { GitHub } from "../../shared/git/github.js";
 import { Text } from "../../shared/text.js";
+import { ReviewCache } from "../../topics/reviewgraph/cache.js";
 import { ReviewChart } from "../../topics/reviewgraph/chart.js";
 import { PullRequests } from "../../topics/reviewgraph/pull-requests.js";
 import { ReviewGraph } from "../../topics/reviewgraph/review-graph.js";
-import { TimelineCache } from "../../topics/reviewgraph/timeline-cache.js";
 
 const DEFAULT_COLUMNS = 80;
 
@@ -20,7 +20,7 @@ class ReviewGraphCommand extends SwissCommand {
 
 Every pull request in the org updated in the window is found with GitHub's search, and its timeline is read for the reviews submitted and the review requests made in the window. Everything goes through gh's REST API, so it doesn't use up the GraphQL rate limit, but it takes one request per pull request against the 5,000 an hour gh gets, and stops before reading any when there aren't enough left.
 
-Timelines are cached, so running it again only reads pull requests updated since they were cached. Pass --refresh to read them all again.
+Search results and timelines are cached, so running it again only searches for pull requests updated since the last run, and only reads the timelines of ones updated since they were cached. Pass --refresh to search and read them all again. When GitHub's search rate limit of 30 requests a minute runs out, which a first run looking back a few months can do, it waits for the limit to reset.
 
 For each person:
 
@@ -80,7 +80,8 @@ Repos the org's ignore list matches are left out. Uses the same "${OrgConfigSect
             min: 1,
         }),
         refresh: Flags.boolean({
-            description: "Read every timeline again instead of using the cache",
+            description:
+                "Search and read every timeline again instead of using the cache",
         }),
         since: Flags.string({
             char: "s",
@@ -96,65 +97,71 @@ Repos the org's ignore list matches are left out. Uses the same "${OrgConfigSect
         const since = ReviewGraph.since(flags.since, now, Dates.timeZone());
         const sinceLabel = format(since, "yyyy-MM-dd HH:mm");
 
-        const progress = this.terminal.spinner();
-        progress.start(
-            `Searching ${config.name} for pull requests updated since ${sinceLabel}`
+        const cache = await ReviewCache.load(
+            ReviewCache.file(this.config.cacheDir, config)
         );
-        const { incomplete, pullRequests } = await PullRequests.updatedSince(
-            since,
-            {
-                ignore: config.ignore,
-                now,
-                source: PullRequests.source(config),
-            }
-        ).catch((error: unknown) => {
+
+        const progress = this.terminal.spinner();
+        const searching = `Searching ${config.name} for pull requests updated since ${sinceLabel}`;
+        progress.start(searching);
+        const found = await PullRequests.updatedSince(since, {
+            cached: flags.refresh ? null : cache.search,
+            ignore: config.ignore,
+            now,
+            source: PullRequests.source(config, (until) => {
+                progress.message(
+                    `${searching}, waiting until ${format(until, "HH:mm:ss")} for GitHub's search rate limit`
+                );
+            }),
+        }).catch((error: unknown) => {
             progress.clear();
             throw error;
         });
+        cache.search = found.search;
+        const { incomplete, pullRequests } = found;
 
-        const cache = await TimelineCache.load(
-            TimelineCache.file(this.config.cacheDir, config)
-        );
-        if (flags.refresh) {
-            cache.forget(pullRequests);
-        }
-        const uncached = pullRequests.filter(
-            (pullRequest) => cache.get(pullRequest) == null
-        ).length;
-        const rateLimit =
-            uncached === 0 ? null : await GitHub.rateLimit(config.scmHost);
-        if (rateLimit != null && rateLimit.remaining < uncached) {
-            progress.clear();
-            throw new UserError(
-                `Reading ${Text.pluralize(uncached, "pull request")} takes as many requests, but only ${Text.number(rateLimit.remaining)} are left until ${format(rateLimit.reset, "HH:mm")}; try a shorter --since`
-            );
-        }
-
-        const reviewed = await Concurrency.inOrder(
-            pullRequests,
-            flags.concurrency,
-            async (pullRequest) => ({
-                events: await cache.events(pullRequest, () =>
-                    GitHub.reviewEvents(
-                        {
-                            host: config.scmHost,
-                            name: pullRequest.repo,
-                            owner: config.name,
-                        },
-                        pullRequest.number
-                    )
-                ),
-                pullRequest,
-            }),
-            (_, _pullRequest, index) => {
-                progress.message(
-                    `Reading reviews on ${Text.number(index + 1)} of ${Text.pluralize(pullRequests.length, "pull request")}`
+        let reviewed;
+        try {
+            if (flags.refresh) {
+                cache.forget(pullRequests);
+            }
+            const uncached = pullRequests.filter(
+                (pullRequest) => cache.get(pullRequest) == null
+            ).length;
+            const rateLimit =
+                uncached === 0 ? null : await GitHub.rateLimit(config.scmHost);
+            if (rateLimit != null && rateLimit.remaining < uncached) {
+                throw new UserError(
+                    `Reading ${Text.pluralize(uncached, "pull request")} takes as many requests, but only ${Text.number(rateLimit.remaining)} are left until ${format(rateLimit.reset, "HH:mm")}; try a shorter --since`
                 );
             }
-        ).finally(async () => {
+
+            reviewed = await Concurrency.inOrder(
+                pullRequests,
+                flags.concurrency,
+                async (pullRequest) => ({
+                    events: await cache.events(pullRequest, () =>
+                        GitHub.reviewEvents(
+                            {
+                                host: config.scmHost,
+                                name: pullRequest.repo,
+                                owner: config.name,
+                            },
+                            pullRequest.number
+                        )
+                    ),
+                    pullRequest,
+                }),
+                (_, _pullRequest, index) => {
+                    progress.message(
+                        `Reading reviews on ${Text.number(index + 1)} of ${Text.pluralize(pullRequests.length, "pull request")}`
+                    );
+                }
+            );
+        } finally {
             progress.clear();
             await cache.save(now);
-        });
+        }
 
         if (incomplete) {
             this.warn(

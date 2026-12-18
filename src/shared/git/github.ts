@@ -54,6 +54,8 @@ type ReviewEvent =
     | { at: string; kind: "requested"; reviewer: GitHubUser }
     | { at: string; kind: "reviewed"; reviewer: GitHubUser };
 
+type RateLimitResource = "core" | "search";
+
 type RateLimit = {
     remaining: number;
     reset: Date;
@@ -262,6 +264,12 @@ class GitHub {
         );
     }
 
+    static isRateLimited(error: unknown): boolean {
+        return (
+            error instanceof CommandError && /rate limit/i.test(error.message)
+        );
+    }
+
     static async listOrgRepos(
         org: string,
         scmHost: string
@@ -363,7 +371,10 @@ class GitHub {
             });
     }
 
-    static async rateLimit(scmHost: string): Promise<null | RateLimit> {
+    static async rateLimit(
+        scmHost: string,
+        resource: RateLimitResource = "core"
+    ): Promise<null | RateLimit> {
         try {
             const output = await Exec.run(
                 "gh",
@@ -371,7 +382,7 @@ class GitHub {
                     "api",
                     "rate_limit",
                     "--jq",
-                    "[.resources.core.remaining, .resources.core.reset] | @tsv",
+                    `[.resources.${resource}.remaining, .resources.${resource}.reset] | @tsv`,
                 ],
                 { env: { GH_HOST: scmHost } }
             );

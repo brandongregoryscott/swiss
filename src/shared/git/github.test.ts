@@ -184,3 +184,40 @@ describe("GitHub.parseReviewEvents", () => {
         ).toThrow(CommandError);
     });
 });
+
+describe("GitHub.isRateLimited", () => {
+    it("knows gh failing on a rate limit", () => {
+        const testCases = [
+            {
+                error: new CommandError(
+                    "gh: API rate limit exceeded for user ID 1. (HTTP 403)"
+                ),
+                expected: true,
+                name: "primary limit",
+            },
+            {
+                error: new CommandError(
+                    "gh: You have exceeded a secondary rate limit. (HTTP 403)"
+                ),
+                expected: true,
+                name: "secondary limit",
+            },
+            {
+                error: new CommandError("gh: Not Found (HTTP 404)"),
+                expected: false,
+                name: "another failure",
+            },
+            {
+                error: new Error("rate limit exceeded"),
+                expected: false,
+                name: "not from a command",
+            },
+        ];
+
+        for (const testCase of testCases) {
+            expect(GitHub.isRateLimited(testCase.error), testCase.name).toBe(
+                testCase.expected
+            );
+        }
+    });
+});

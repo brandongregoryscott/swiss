@@ -6,7 +6,7 @@ import type {
     PullRequestSummary,
     ReviewEvent,
 } from "../../shared/git/github.js";
-import { TimelineCache } from "./timeline-cache.js";
+import { ReviewCache } from "./cache.js";
 
 const EVENTS: ReviewEvent[] = [
     {
@@ -16,7 +16,7 @@ const EVENTS: ReviewEvent[] = [
     },
 ];
 
-describe("TimelineCache", () => {
+describe("ReviewCache", () => {
     let cacheDir: string;
     let file: string;
 
@@ -30,7 +30,7 @@ describe("TimelineCache", () => {
     });
 
     it("keeps a cache for each org on each host", () => {
-        const result = TimelineCache.file(cacheDir, {
+        const result = ReviewCache.file(cacheDir, {
             name: "acme",
             scmHost: "github.example.com",
         });
@@ -46,10 +46,10 @@ describe("TimelineCache", () => {
     });
 
     it("reads a timeline it saved for a pull request that hasn't been updated since", async () => {
-        const before = await TimelineCache.load(file);
+        const before = await ReviewCache.load(file);
         await before.events(pullRequest(1, "2024-06-03T12:00:00Z"), fetched());
         await before.save(new Date("2024-06-04T00:00:00Z"));
-        const cache = await TimelineCache.load(file);
+        const cache = await ReviewCache.load(file);
         const fetch = fetched();
 
         const events = await cache.events(
@@ -63,10 +63,10 @@ describe("TimelineCache", () => {
     });
 
     it("reads the timeline again once a pull request is updated", async () => {
-        const before = await TimelineCache.load(file);
+        const before = await ReviewCache.load(file);
         await before.events(pullRequest(1, "2024-06-03T12:00:00Z"), fetched());
         await before.save(new Date("2024-06-04T00:00:00Z"));
-        const cache = await TimelineCache.load(file);
+        const cache = await ReviewCache.load(file);
         const fetch = fetched();
 
         await cache.events(pullRequest(1, "2024-06-04T12:00:00Z"), fetch);
@@ -76,7 +76,7 @@ describe("TimelineCache", () => {
     });
 
     it("reads the timeline again for a pull request it forgot", async () => {
-        const cache = await TimelineCache.load(file);
+        const cache = await ReviewCache.load(file);
         await cache.events(pullRequest(1, "2024-06-03T12:00:00Z"), fetched());
         cache.forget([pullRequest(1, "2024-06-03T12:00:00Z")]);
         const fetch = fetched();
@@ -87,11 +87,11 @@ describe("TimelineCache", () => {
     });
 
     it("drops timelines for pull requests not updated in a year when saving", async () => {
-        const before = await TimelineCache.load(file);
+        const before = await ReviewCache.load(file);
         await before.events(pullRequest(1, "2023-06-03T12:00:00Z"), fetched());
         await before.events(pullRequest(2, "2023-06-05T12:00:00Z"), fetched());
         await before.save(new Date("2024-06-04T00:00:00Z"));
-        const cache = await TimelineCache.load(file);
+        const cache = await ReviewCache.load(file);
 
         const result = [
             cache.get(pullRequest(1, "2023-06-03T12:00:00Z")),
@@ -101,8 +101,68 @@ describe("TimelineCache", () => {
         expect(result).toEqual([null, EVENTS]);
     });
 
+    it("reads the search it saved", async () => {
+        const search = {
+            from: "2024-06-01T00:00:00.000Z",
+            pullRequests: [pullRequest(1, "2024-06-03T12:00:00Z")],
+            to: "2024-06-04T00:00:00.000Z",
+        };
+        const before = await ReviewCache.load(file);
+        before.search = search;
+        await before.save(new Date("2024-06-04T00:00:00Z"));
+
+        const result = await ReviewCache.load(file);
+
+        expect(result.search).toEqual(search);
+    });
+
+    it("drops the part of the search more than a year old when saving", async () => {
+        const before = await ReviewCache.load(file);
+        before.search = {
+            from: "2023-01-01T00:00:00.000Z",
+            pullRequests: [
+                pullRequest(1, "2023-06-03T12:00:00Z"),
+                pullRequest(2, "2023-06-05T12:00:00Z"),
+            ],
+            to: "2024-06-04T00:00:00.000Z",
+        };
+        await before.save(new Date("2024-06-04T00:00:00Z"));
+
+        const result = await ReviewCache.load(file);
+
+        expect(result.search).toEqual({
+            from: "2023-06-04T00:00:00.000Z",
+            pullRequests: [pullRequest(2, "2023-06-05T12:00:00Z")],
+            to: "2024-06-04T00:00:00.000Z",
+        });
+    });
+
+    it("keeps the timelines but not a search it can't read", async () => {
+        await mkdir(path.dirname(file), { recursive: true });
+        await writeFile(
+            file,
+            JSON.stringify({
+                search: { from: "2024-06-01T00:00:00.000Z" },
+                timelines: {
+                    [pullRequest(1, "2024-06-03T12:00:00Z").url]: {
+                        events: EVENTS,
+                        updatedAt: "2024-06-03T12:00:00Z",
+                    },
+                },
+                version: 1,
+            })
+        );
+
+        const cache = await ReviewCache.load(file);
+
+        expect(cache.search).toBeNull();
+        expect(cache.get(pullRequest(1, "2024-06-03T12:00:00Z"))).toEqual(
+            EVENTS
+        );
+    });
+
     it("leaves no temporary file behind when saving", async () => {
-        const cache = await TimelineCache.load(file);
+        const cache = await ReviewCache.load(file);
         await cache.events(pullRequest(1, "2024-06-03T12:00:00Z"), fetched());
 
         await cache.save(new Date("2024-06-04T00:00:00Z"));
@@ -111,7 +171,7 @@ describe("TimelineCache", () => {
     });
 
     it("starts empty when there's no cache yet", async () => {
-        const cache = await TimelineCache.load(file);
+        const cache = await ReviewCache.load(file);
 
         const result = cache.get(pullRequest(1, "2024-06-03T12:00:00Z"));
 
@@ -136,7 +196,7 @@ describe("TimelineCache", () => {
         for (const testCase of testCases) {
             await writeFile(file, testCase.contents);
 
-            const cache = await TimelineCache.load(file);
+            const cache = await ReviewCache.load(file);
 
             expect(
                 cache.get(pullRequest(1, "2024-06-03T12:00:00Z")),
