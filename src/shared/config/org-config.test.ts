@@ -70,6 +70,29 @@ describe("OrgConfigSection", () => {
         });
     });
 
+    describe("matches", () => {
+        it("matches case-insensitive globs against the whole name", () => {
+            const testCases = [
+                {
+                    entries: ["archived*"],
+                    expected: true,
+                    name: "ARCHIVED_b-cli",
+                },
+                { entries: ["sandbox"], expected: true, name: "Sandbox" },
+                { entries: ["sandbox"], expected: false, name: "team-sandbox" },
+                { entries: [], expected: false, name: "anything" },
+            ];
+
+            for (const { entries, expected, name } of testCases) {
+                const result = OrgConfigSection.matches(name, entries);
+
+                expect(result, `${name} against ${entries.join(", ")}`).toBe(
+                    expected
+                );
+            }
+        });
+    });
+
     describe("load", () => {
         let configDir: string;
 

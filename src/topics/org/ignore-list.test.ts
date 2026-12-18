@@ -23,17 +23,6 @@ describe("IgnoreList", () => {
         });
     });
 
-    describe("matches", () => {
-        it("matches case-insensitive globs against the whole name", () => {
-            expect(IgnoreList.matches("ARCHIVED_b-cli", ["archived*"])).toBe(
-                true
-            );
-            expect(IgnoreList.matches("Sandbox", ["sandbox"])).toBe(true);
-            expect(IgnoreList.matches("team-sandbox", ["sandbox"])).toBe(false);
-            expect(IgnoreList.matches("anything", [])).toBe(false);
-        });
-    });
-
     describe("choices", () => {
         it("offers syncable repos not hidden by a pattern, selecting those ignored by name", () => {
             const repos = [

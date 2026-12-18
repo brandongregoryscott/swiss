@@ -73,6 +73,7 @@
 - [`swiss port [PORT]`](#swiss-port-port)
 - [`swiss port:kill PORT... [-f] [-y]`](#swiss-portkill-port--f--y)
 - [`swiss repo rename [OWNER]`](#swiss-repo-rename-owner)
+- [`swiss reviewgraph`](#swiss-reviewgraph)
 - [`swiss screenshot URL [OUTPUT]`](#swiss-screenshot-url-output)
 - [`swiss serve [DIR]`](#swiss-serve-dir)
 - [`swiss ssh`](#swiss-ssh)
@@ -2686,6 +2687,56 @@ EXAMPLES
   Also list repos already named ARCHIVED_*
 
     $ swiss repo rename --all
+```
+
+## `swiss reviewgraph`
+
+Show who's reviewing pull requests across the org, and whose they review.
+
+```
+USAGE
+  $ swiss reviewgraph [--bots] [-c <value>] [--json] [-s <value>]
+
+FLAGS
+  -c, --concurrency=<value>  [default: 8] Number of pull requests to read at once
+  -s, --since=<value>        [default: 1mo] How far back to look, like 1mo, 30d or 2w
+      --bots                 Count reviews and review requests by bots too
+      --json                 Print JSON, for piping to jq
+
+DESCRIPTION
+  Show who's reviewing pull requests across the org, and whose they review.
+
+  Every pull request in the org updated in the window is found with GitHub's search, and its timeline is read for the
+  reviews submitted and the review requests made in the window. Everything goes through gh's REST API, so it doesn't use
+  up the GraphQL rate limit, but it takes one request per pull request against the 5,000 an hour gh gets, and stops
+  before reading any when there aren't enough left.
+
+  For each person:
+
+  REVIEWED   Pull requests they reviewed
+  REQUESTED  Pull requests they were asked to review
+  AUTHORED   Pull requests they opened
+  RECEIVED   Reviews on their pull requests, one per reviewer per pull request
+
+  Then each reviewer and author pair, with how many of the author's pull requests the reviewer reviewed.
+
+  Reviewing a pull request several times counts once, as does being asked to more than once. Authors replying on their
+  own pull requests don't count as reviewing them, and requests for a team don't count toward anyone's REQUESTED.
+  Reviews and requests by bots, like Copilot, are left out unless --bots is passed; pull requests bots open still count.
+
+  Repos the org's ignore list matches are left out. Uses the same "org" settings as `org sync`; see `swiss org sync
+  --help`.
+
+EXAMPLES
+  $ swiss reviewgraph
+
+  Look back two weeks
+
+    $ swiss reviewgraph --since 2w
+
+  Print the five busiest reviewer and author pairs
+
+    $ swiss reviewgraph --json | jq '.pairs[:5]'
 ```
 
 ## `swiss screenshot URL [OUTPUT]`

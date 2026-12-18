@@ -1,7 +1,7 @@
 import { differenceBy, partition, sortBy, toLower } from "lodash-es";
-import path from "node:path";
 import type { OrgConfig } from "../../shared/config/org-config.js";
 import type { OrgRepo } from "../../shared/git/github.js";
+import { OrgConfigSection } from "../../shared/config/org-config.js";
 
 type IgnoreChoices = {
     // Repos to offer for ignoring: every syncable one, apart from those a pattern already ignores.
@@ -25,7 +25,7 @@ class IgnoreList {
                 .map((entry) => entry.toLowerCase())
         );
         const [hiddenByPattern, candidates] = partition(syncable, (repo) =>
-            IgnoreList.matches(repo.name, patterns)
+            OrgConfigSection.matches(repo.name, patterns)
         );
 
         return {
@@ -39,13 +39,6 @@ class IgnoreList {
 
     static isPattern(entry: string): boolean {
         return GLOB_CHARACTERS.test(entry);
-    }
-
-    static matches(name: string, entries: string[]): boolean {
-        const lowerName = name.toLowerCase();
-        return entries.some((entry) =>
-            path.matchesGlob(lowerName, entry.toLowerCase())
-        );
     }
 
     // Makes the exact-name entries for the offered candidates match the selection. Patterns, and entries that

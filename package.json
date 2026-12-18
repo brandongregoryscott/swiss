@@ -98,6 +98,9 @@
             "repo": {
                 "description": "Work with the repos in your GitHub account or an org"
             },
+            "reviewgraph": {
+                "description": "Show who reviews pull requests across a GitHub org, and whose"
+            },
             "screenshot": {
                 "description": "Take high-resolution screenshots of web pages in a throwaway headless Chrome"
             },

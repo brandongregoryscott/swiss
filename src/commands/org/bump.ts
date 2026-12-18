@@ -9,7 +9,6 @@ import { OrgConfigSection } from "../../shared/config/org-config.js";
 import { Text } from "../../shared/text.js";
 import { PackageBump } from "../../topics/org/bump.js";
 import { Changelog } from "../../topics/org/changelog.js";
-import { IgnoreList } from "../../topics/org/ignore-list.js";
 import { Lockfiles } from "../../topics/org/lockfiles.js";
 import { NpmRegistry } from "../../topics/org/npm-registry.js";
 import { OrgRepos } from "../../topics/org/repos.js";
@@ -126,7 +125,8 @@ Repos are scanned from the org's clones under rootDir; run \`<%= config.bin %> o
         const list = await OrgRepos.list(config);
         const repos = list.selected.filter(
             (repo) =>
-                flags.repo == null || IgnoreList.matches(repo.name, flags.repo)
+                flags.repo == null ||
+                OrgConfigSection.matches(repo.name, flags.repo)
         );
 
         const planned: PlannedRepo[] = [];

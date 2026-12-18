@@ -1,4 +1,4 @@
-import { chunk, compact, isArray } from "lodash-es";
+import { chunk, compact, isArray, last } from "lodash-es";
 import { CommandError, Exec } from "../exec.js";
 
 type OrgRepo = {
@@ -34,6 +34,51 @@ type GhRestRepo = {
     html_url: string;
     name: string;
     ssh_url: string;
+};
+
+type GitHubUser = {
+    isBot: boolean;
+    login: string;
+};
+
+type PullRequestSummary = {
+    author: GitHubUser;
+    createdAt: string;
+    number: number;
+    repo: string;
+    url: string;
+};
+
+type ReviewEvent =
+    | { at: string; kind: "requested"; reviewer: GitHubUser }
+    | { at: string; kind: "reviewed"; reviewer: GitHubUser };
+
+type RateLimit = {
+    remaining: number;
+    reset: Date;
+};
+
+type GhRestUser = {
+    login: string;
+    type: string;
+};
+
+type GhSearchPage = {
+    items: Array<{
+        created_at: string;
+        html_url: string;
+        number: number;
+        repository_url: string;
+        user: GhRestUser | null;
+    }>;
+};
+
+type GhTimelineEvent = {
+    created_at?: string;
+    event: string;
+    requested_reviewer?: GhRestUser | null;
+    submitted_at?: null | string;
+    user?: GhRestUser | null;
 };
 
 type CommitSummary = {
@@ -79,6 +124,8 @@ type GhCommitLookup = {
 
 // Commits looked up per GraphQL request, well under GitHub's node limit.
 const COMMIT_LOOKUP_BATCH = 100;
+
+const GHOST: GitHubUser = { isBot: false, login: "ghost" };
 
 class GitHub {
     static readonly REPO_LIST_LIMIT = 1000;
@@ -168,6 +215,24 @@ class GitHub {
         return JSON.parse(output) as Comparison;
     }
 
+    static async countOrgPullRequests(
+        org: string,
+        scmHost: string,
+        updated: string
+    ): Promise<number> {
+        const output = await Exec.run(
+            "gh",
+            [
+                "api",
+                `search/issues?${pullRequestQuery(org, updated, 1)}`,
+                "--jq",
+                ".total_count",
+            ],
+            { env: { GH_HOST: scmHost } }
+        );
+        return Number(output);
+    }
+
     static async createPullRequest(
         options: PullRequestOptions
     ): Promise<string> {
@@ -239,6 +304,84 @@ class GitHub {
         }));
     }
 
+    static parsePullRequestSearch(output: string): PullRequestSummary[] {
+        const parsed: unknown = JSON.parse(output);
+        if (!isArray(parsed)) {
+            throw new CommandError(
+                "gh api didn't return pages of search results; is gh up to date?"
+            );
+        }
+        return (parsed as GhSearchPage[]).flatMap((page) =>
+            page.items.map((item) => ({
+                author: toUser(item.user) ?? GHOST,
+                createdAt: item.created_at,
+                number: item.number,
+                repo: last(item.repository_url.split("/"))!,
+                url: item.html_url,
+            }))
+        );
+    }
+
+    static parseReviewEvents(output: string): ReviewEvent[] {
+        const parsed: unknown = JSON.parse(output);
+        if (!isArray(parsed) || !parsed.every(isArray)) {
+            throw new CommandError(
+                "gh api didn't return pages of timeline events; is gh up to date?"
+            );
+        }
+        return (parsed as GhTimelineEvent[][])
+            .flat()
+            .flatMap((event): ReviewEvent[] => {
+                if (event.event === "reviewed") {
+                    const reviewer = toUser(event.user);
+                    return reviewer == null || event.submitted_at == null
+                        ? []
+                        : [
+                              {
+                                  at: event.submitted_at,
+                                  kind: "reviewed",
+                                  reviewer,
+                              },
+                          ];
+                }
+                if (event.event === "review_requested") {
+                    const reviewer = toUser(event.requested_reviewer);
+                    return reviewer == null || event.created_at == null
+                        ? []
+                        : [
+                              {
+                                  at: event.created_at,
+                                  kind: "requested",
+                                  reviewer,
+                              },
+                          ];
+                }
+                return [];
+            });
+    }
+
+    static async rateLimit(scmHost: string): Promise<null | RateLimit> {
+        try {
+            const output = await Exec.run(
+                "gh",
+                [
+                    "api",
+                    "rate_limit",
+                    "--jq",
+                    "[.resources.core.remaining, .resources.core.reset] | @tsv",
+                ],
+                { env: { GH_HOST: scmHost } }
+            );
+            const [remaining, reset] = output.split("\t").map(Number);
+            return { remaining: remaining!, reset: new Date(reset! * 1000) };
+        } catch (error) {
+            if (error instanceof CommandError) {
+                return null;
+            }
+            throw error;
+        }
+    }
+
     // Renames a repo given as OWNER/NAME. GitHub redirects the old name to the new one.
     static async renameRepo(
         nameWithOwner: string,
@@ -252,6 +395,41 @@ class GitHub {
             nameWithOwner,
             "--yes",
         ]);
+    }
+
+    static async reviewEvents(
+        repo: GitHubRepo,
+        number: number
+    ): Promise<ReviewEvent[]> {
+        const output = await Exec.run(
+            "gh",
+            [
+                "api",
+                "--paginate",
+                "--slurp",
+                `repos/${repo.owner}/${repo.name}/issues/${number}/timeline?per_page=100`,
+            ],
+            { env: { GH_HOST: repo.host } }
+        );
+        return GitHub.parseReviewEvents(output);
+    }
+
+    static async searchOrgPullRequests(
+        org: string,
+        scmHost: string,
+        updated: string
+    ): Promise<PullRequestSummary[]> {
+        const output = await Exec.run(
+            "gh",
+            [
+                "api",
+                "--paginate",
+                "--slurp",
+                `search/issues?${pullRequestQuery(org, updated, 100)}`,
+            ],
+            { env: { GH_HOST: scmHost } }
+        );
+        return GitHub.parsePullRequestSearch(output);
     }
 
     static async tagCommit(repo: GitHubRepo, tag: string): Promise<string> {
@@ -273,14 +451,35 @@ class GitHub {
     }
 }
 
+function pullRequestQuery(
+    org: string,
+    updated: string,
+    perPage: number
+): string {
+    return new URLSearchParams({
+        per_page: String(perPage),
+        q: `org:${org} is:pr updated:${updated}`,
+    }).toString();
+}
+
+function toUser(user: GhRestUser | null | undefined): GitHubUser | null {
+    return user == null
+        ? null
+        : { isBot: user.type === "Bot", login: user.login };
+}
+
 export type {
     CommitsTouchingOptions,
     CommitSummary,
     CompareOptions,
     Comparison,
     GitHubRepo,
+    GitHubUser,
     OrgRepo,
     OwnedRepo,
     PullRequestOptions,
+    PullRequestSummary,
+    RateLimit,
+    ReviewEvent,
 };
 export { GitHub };

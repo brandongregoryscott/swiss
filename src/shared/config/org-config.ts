@@ -67,6 +67,13 @@ Ignore globs match the whole repo name, ignoring case: * matches any run of char
         return OrgConfigSection.parse(section);
     }
 
+    static matches(name: string, entries: string[]): boolean {
+        const lowerName = name.toLowerCase();
+        return entries.some((entry) =>
+            path.matchesGlob(lowerName, entry.toLowerCase())
+        );
+    }
+
     static parse(section: ConfigSection): OrgConfig {
         section.rejectUnknownKeys(Object.keys(OrgConfigSection.TEMPLATE));
 

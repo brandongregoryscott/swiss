@@ -61,3 +61,122 @@ describe("GitHub.parseOrgRepos", () => {
         );
     });
 });
+
+describe("GitHub.parsePullRequestSearch", () => {
+    it("maps the pull requests across every slurped page", () => {
+        const output = JSON.stringify([
+            {
+                items: [
+                    {
+                        created_at: "2024-06-01T12:00:00Z",
+                        html_url: "https://github.com/acme/widget/pull/7",
+                        number: 7,
+                        repository_url:
+                            "https://api.github.com/repos/acme/widget",
+                        user: { login: "ada", type: "User" },
+                    },
+                ],
+                total_count: 2,
+            },
+            {
+                items: [
+                    {
+                        created_at: "2024-06-02T12:00:00Z",
+                        html_url: "https://ghe.example.com/acme/gadget/pull/3",
+                        number: 3,
+                        repository_url:
+                            "https://ghe.example.com/api/v3/repos/acme/gadget",
+                        user: null,
+                    },
+                ],
+                total_count: 2,
+            },
+        ]);
+
+        const result = GitHub.parsePullRequestSearch(output);
+
+        expect(result).toEqual([
+            {
+                author: { isBot: false, login: "ada" },
+                createdAt: "2024-06-01T12:00:00Z",
+                number: 7,
+                repo: "widget",
+                url: "https://github.com/acme/widget/pull/7",
+            },
+            {
+                author: { isBot: false, login: "ghost" },
+                createdAt: "2024-06-02T12:00:00Z",
+                number: 3,
+                repo: "gadget",
+                url: "https://ghe.example.com/acme/gadget/pull/3",
+            },
+        ]);
+    });
+
+    it("refuses output that isn't a list", () => {
+        expect(() =>
+            GitHub.parsePullRequestSearch('{"message":"Validation Failed"}')
+        ).toThrow(CommandError);
+    });
+});
+
+describe("GitHub.parseReviewEvents", () => {
+    it("keeps reviews and requests for people, across every slurped page", () => {
+        const output = JSON.stringify([
+            [
+                { event: "committed", sha: "abc" },
+                {
+                    created_at: "2024-06-01T12:00:00Z",
+                    event: "review_requested",
+                    requested_reviewer: { login: "grace", type: "User" },
+                },
+                {
+                    created_at: "2024-06-01T12:00:00Z",
+                    event: "review_requested",
+                    requested_team: { slug: "platform" },
+                },
+            ],
+            [
+                {
+                    event: "reviewed",
+                    state: "approved",
+                    submitted_at: "2024-06-02T12:00:00Z",
+                    user: { login: "copilot", type: "Bot" },
+                },
+                {
+                    event: "reviewed",
+                    state: "pending",
+                    submitted_at: null,
+                    user: { login: "grace", type: "User" },
+                },
+                {
+                    event: "reviewed",
+                    state: "commented",
+                    submitted_at: "2024-06-03T12:00:00Z",
+                    user: null,
+                },
+            ],
+        ]);
+
+        const result = GitHub.parseReviewEvents(output);
+
+        expect(result).toEqual([
+            {
+                at: "2024-06-01T12:00:00Z",
+                kind: "requested",
+                reviewer: { isBot: false, login: "grace" },
+            },
+            {
+                at: "2024-06-02T12:00:00Z",
+                kind: "reviewed",
+                reviewer: { isBot: true, login: "copilot" },
+            },
+        ]);
+    });
+
+    it("refuses a list that isn't pages of events", () => {
+        expect(() =>
+            GitHub.parseReviewEvents('[{"event":"reviewed"}]')
+        ).toThrow(CommandError);
+    });
+});

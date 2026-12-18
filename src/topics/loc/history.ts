@@ -13,9 +13,9 @@ import {
 import { compact, first, isEmpty, last, max, maxBy, sum } from "lodash-es";
 import type { Style } from "../../shared/text.js";
 import type { LocOptions } from "./loc.js";
+import { BarChart } from "../../shared/bar-chart.js";
 import { Git } from "../../shared/git/git.js";
 import { Text } from "../../shared/text.js";
-import { BarChart } from "./bar-chart.js";
 import { Loc } from "./loc.js";
 import { Numstat } from "./numstat.js";
 

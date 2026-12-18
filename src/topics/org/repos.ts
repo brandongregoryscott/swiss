@@ -1,11 +1,11 @@
 import { sortBy } from "lodash-es";
 import type { OrgConfig } from "../../shared/config/org-config.js";
 import type { OrgRepo } from "../../shared/git/github.js";
+import { OrgConfigSection } from "../../shared/config/org-config.js";
 import { UserError } from "../../shared/errors.js";
 import { CommandError } from "../../shared/exec.js";
 import { GitHub } from "../../shared/git/github.js";
 import { PromiseCache } from "../../shared/promise-cache.js";
-import { IgnoreList } from "./ignore-list.js";
 
 // Where an org's repos come from: gh, or a fixed list in tests.
 type RepoSource = (org: string, scmHost: string) => Promise<OrgRepo[]>;
@@ -67,7 +67,7 @@ class OrgRepos {
         return {
             listed: repos.length,
             selected: syncable.filter(
-                (repo) => !IgnoreList.matches(repo.name, config.ignore)
+                (repo) => !OrgConfigSection.matches(repo.name, config.ignore)
             ),
             syncable,
         };
