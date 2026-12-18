@@ -99,7 +99,7 @@ it'll land.
 Plain, conversational engineering English with a few recurring favorites.
 
 - Abbreviations: FWIW, IMO, TBH, AFAIK, FYI, LGTM, i.e., e.g., w/, w/o, thru, "&" and "+" for
-  "and" ("sanitize & test", "coast + dashboard"), "2nd", "~2k".
+  "and" ("sanitize & test", "frontend + backend"), "2nd", "~2k".
 - Slang for broken or ugly things: jank, busted, sketchy, gross, whack, smelled off, footgun,
   papercuts, tomfoolery, "kind of a mess".
 - Verbs: kill/killed it, spin up, tee up, chat thru, one-off'd, vibe up (some code), clean up,

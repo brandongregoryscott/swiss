@@ -68,7 +68,7 @@ The profile is refreshed occasionally, not on every rewrite.
 | Bootstraps | Review comments authored `you`; chat messages he sent to agents | Harness prompts (review dispatches, restarts, brief kickoffs, pre-review requests); messages another agent relayed; task briefs    |
 | All        |                                                                 | Duplicates; text that's empty once quotes, code blocks and images are stripped; bare commands like `/review`                       |
 
-Bot tags match `^\[\w+Bot\]` (`[BrandonBot]`, `[VadimBot]`, any future persona) plus `[Agent]`
+Bot tags match `^\[\w+Bot\]` (`[BrandonBot]` or any other persona) plus `[Agent]`
 and `[Claude]`. Add new shapes to `BOT_TAG_PATTERNS` and new harness or agent template openings
 to `AGENT_TEMPLATE_PREFIXES` at the top of the script.
 
