@@ -98,6 +98,9 @@
             "repo": {
                 "description": "Work with the repos in your GitHub account or an org"
             },
+            "screenshot": {
+                "description": "Take high-resolution screenshots of web pages in a throwaway headless Chrome"
+            },
             "serve": {
                 "description": "Serve a directory over HTTP"
             },
@@ -137,6 +140,7 @@
         "date-fns": "4.4.0",
         "jq-wasm": "3.0.0-jq-1.8.2",
         "lodash-es": "4.18.1",
+        "puppeteer-core": "26.3.0",
         "semver": "7.8.6",
         "tree-sitter": "0.25.1",
         "tree-sitter-zsh": "0.63.1"

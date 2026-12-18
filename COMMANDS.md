@@ -25,7 +25,7 @@
 - [`swiss date diff START [END]`](#swiss-date-diff-start-end)
 - [`swiss deploy branch BRANCH`](#swiss-deploy-branch-branch)
 - [`swiss deploy reset [REPO...] [--pull] [--no-wait] [--timeout <value>]`](#swiss-deploy-reset-repo---pull---no-wait---timeout-value)
-- [`swiss deploy status`](#swiss-deploy-status)
+- [`swiss deploy status [REPO...] [--json]`](#swiss-deploy-status-repo---json)
 - [`swiss deploy use [WORKTREE...] [--no-wait] [--timeout <value>]`](#swiss-deploy-use-worktree---no-wait---timeout-value)
 - [`swiss docker`](#swiss-docker)
 - [`swiss docker prune [TARGET]`](#swiss-docker-prune-target)
@@ -73,6 +73,7 @@
 - [`swiss port [PORT]`](#swiss-port-port)
 - [`swiss port:kill PORT... [-f] [-y]`](#swiss-portkill-port--f--y)
 - [`swiss repo rename [OWNER]`](#swiss-repo-rename-owner)
+- [`swiss screenshot URL [OUTPUT]`](#swiss-screenshot-url-output)
 - [`swiss serve [DIR]`](#swiss-serve-dir)
 - [`swiss ssh`](#swiss-ssh)
 - [`swiss ssh edit [FILE]`](#swiss-ssh-edit-file)
@@ -862,13 +863,16 @@ EXAMPLES
     $ swiss deploy reset api --pull
 ```
 
-## `swiss deploy status`
+## `swiss deploy status [REPO...] [--json]`
 
 Show what each deploy checkout is running, and whether its source has changed since.
 
 ```
 USAGE
-  $ swiss deploy status
+  $ swiss deploy status [REPO...] [--json]
+
+FLAGS
+  --json  Print one JSON object per repo instead of a table
 
 DESCRIPTION
   Show what each deploy checkout is running, and whether its source has changed since.
@@ -883,6 +887,8 @@ DESCRIPTION
   manual resource with changes it hasn't built. "not watched" means no Tilt resource watches the checkout, and it's
   blank when Tilt isn't running.
 
+  Without repo names, every repo is shown. --json prints one object per repo instead of a table, for scripting.
+
   What's been deployed is kept in ~/.local/share/swiss/deploys.json (or $XDG_DATA_HOME/swiss/deploys.json).
 
   Settings live in the "deploy" section of ~/.config/swiss/config.json (or $XDG_CONFIG_HOME/swiss/config.json), which is
@@ -896,6 +902,8 @@ DESCRIPTION
 
 EXAMPLES
   $ swiss deploy status
+
+  $ swiss deploy status api --json
 ```
 
 ## `swiss deploy use [WORKTREE...] [--no-wait] [--timeout <value>]`
@@ -2678,6 +2686,67 @@ EXAMPLES
   Also list repos already named ARCHIVED_*
 
     $ swiss repo rename --all
+```
+
+## `swiss screenshot URL [OUTPUT]`
+
+Take a high-resolution screenshot of a web page in a throwaway Chrome.
+
+```
+USAGE
+  $ swiss screenshot URL [OUTPUT] [--chrome <value>] [--delay <value>] [-f] [--headed] [--height <value>]
+    [--scale <value>] [--timeout <value>] [-w <value>] [--width <value>]
+
+ARGUMENTS
+  URL       Page to capture: a URL, like localhost:3000/settings or https://example.com, or an HTML file
+  [OUTPUT]  PNG file to write, or a directory to write it in [default: screenshot-<date>-<time>.png]
+
+FLAGS
+  -f, --full-page         Capture the whole scrollable page instead of just the viewport
+  -w, --wait-for=<value>  CSS selector of an element to wait for to be visible before capturing
+      --chrome=<value>    [env: SWISS_CHROME] Chrome or Chromium executable to run [default: the installed Google
+                          Chrome]
+      --delay=<value>     How long to wait once the page is ready before capturing it, like 500ms or 2s
+      --headed            Show Chrome's window instead of running it headless, to watch the page load
+      --height=<value>    [default: 1080] Viewport height in CSS pixels
+      --scale=<value>     [default: 2] Device pixels per CSS pixel; the PNG is this many times the viewport's size
+      --timeout=<value>   [default: 30s] How long to wait for the page to load, and for --wait-for, like 30s or 2m
+      --width=<value>     [default: 1920] Viewport width in CSS pixels
+
+DESCRIPTION
+  Take a high-resolution screenshot of a web page in a throwaway Chrome.
+
+  Each run starts its own headless Chrome with a new, empty profile, so it never touches the Chrome you're browsing in,
+  and nothing like cookies or logins carries over between runs. The profile is deleted when Chrome exits. It runs the
+  Google Chrome that's already installed, or the one --chrome or SWISS_CHROME points to, so there's no browser to
+  download.
+
+  The viewport is 1920x1080 at 2x, like a retina display, so the PNG is 3840x2160 unless you change --width, --height or
+  --scale. --full-page captures the whole scrollable page instead of just the viewport.
+
+  The page is captured once it has loaded and its network has gone quiet. --wait-for also waits for an element matching
+  a CSS selector to be visible, and --delay waits a while longer after that, like for an animation. Loading, and
+  --wait-for, each fail after --timeout.
+
+  A URL without a scheme is fetched over http when it's localhost or 127.0.0.1, and https otherwise. The PNG's path and
+  size are printed once it's saved.
+
+EXAMPLES
+  Capture a local dev server's home page
+
+    $ swiss screenshot localhost:3000 ~/Desktop/home.png
+
+  Capture a whole page, scrolled to the bottom
+
+    $ swiss screenshot https://example.com/pricing pricing.png --full-page
+
+  Wait for a chart to render, and its animation to finish
+
+    $ swiss screenshot localhost:3000/reports reports.png --wait-for '[data-testid=chart]' --delay 500ms
+
+  Capture at a phone's size
+
+    $ swiss screenshot localhost:3000 mobile.png --width 390 --height 844 --scale 3
 ```
 
 ## `swiss serve [DIR]`
