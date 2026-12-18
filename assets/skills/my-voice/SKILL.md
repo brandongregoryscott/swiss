@@ -51,7 +51,9 @@ The profile is refreshed occasionally, not on every rewrite.
    samples path, the list of samples you dropped in step 2, and the current voice-profile.md to
    revise rather than a paraphrase of either. Rewrite voice-profile.md in the same shape: what he
    does, with short paraphrased examples, then the checklist. Base it on patterns that recur across
-   samples, not one-offs. This repo is public: paraphrase every example, swap project, customer and
+   samples, not one-offs. The profile describes how he writes to colleagues; use his chat
+   messages to agents only for traits they share with that, and don't describe the looser chat
+   habits (dropped apostrophes, lowercase starts, typos). This repo is public: paraphrase every example, swap project, customer and
    teammate names for generic ones, and include no URLs or ticket ids.
 
 4. Report the collector's summary lines and two or three concrete exclusions (one per reason) so

@@ -6,11 +6,8 @@ from his agent harness. Agent-posted comments, Linear ticket bodies and anything
 pasted AI output were left out. The examples are paraphrased in his voice with project, customer
 and teammate names swapped for generic ones; the phrasing is the calibration.
 
-He writes in two registers. **Colleague-facing** text (PR comments, Linear, anything someone else
-will read) is casual but complete: contractions, full punctuation, the odd emoji. **Agent-facing**
-chat is terser and looser: lowercase starts, "lets"/"dont"/"its" with no apostrophe, typos left
-in. Rewrites target the colleague-facing register unless the draft is clearly a message to an
-agent.
+He writes the way he'd talk to a teammate: casual but complete, with contractions, full
+punctuation and the odd emoji.
 
 ---
 
