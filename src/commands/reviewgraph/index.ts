@@ -9,7 +9,6 @@ import { UserError } from "../../shared/errors.js";
 import { GitHub } from "../../shared/git/github.js";
 import { Text } from "../../shared/text.js";
 import { ReviewChart } from "../../topics/reviewgraph/chart.js";
-import { ReviewDiagram } from "../../topics/reviewgraph/diagram.js";
 import { PullRequests } from "../../topics/reviewgraph/pull-requests.js";
 import { ReviewGraph } from "../../topics/reviewgraph/review-graph.js";
 import { TimelineCache } from "../../topics/reviewgraph/timeline-cache.js";
@@ -35,7 +34,9 @@ ${Text.definitionList([
     ],
 ])}
 
-Then each reviewer and author pair, with how many of the author's pull requests the reviewer reviewed. Pass --mermaid to draw the pairs as a Mermaid flowchart instead.
+Each person's bar sets the pull requests they authored, growing left, against the ones they reviewed, growing right, on the same scale.
+
+Then each reviewer and author pair, with how many of the author's pull requests the reviewer reviewed.
 
 Reviewing a pull request several times counts once, as does being asked to more than once. Authors replying on their own pull requests don't count as reviewing them, and requests for a team don't count toward anyone's REQUESTED. Reviews and requests by bots, like Copilot, are left out unless --bots is passed; pull requests bots open still count.
 
@@ -48,10 +49,9 @@ Repos the org's ignore list matches are left out. Uses the same "${OrgConfigSect
             description: "Look back two weeks",
         },
         {
-            command:
-                "<%= config.bin %> <%= command.id %> --mermaid --min 3 > reviews.mmd",
+            command: "<%= config.bin %> <%= command.id %> --min 3",
             description:
-                "Save the pairs with at least three pull requests as a Mermaid flowchart",
+                "Only list reviewer and author pairs with at least three pull requests",
         },
         {
             command:
@@ -72,11 +72,6 @@ Repos the org's ignore list matches are left out. Uses the same "${OrgConfigSect
         }),
         json: Flags.boolean({
             description: "Print JSON, for piping to jq",
-            exclusive: ["mermaid"],
-        }),
-        mermaid: Flags.boolean({
-            description: "Print who reviews whom as a Mermaid flowchart",
-            exclusive: ["json"],
         }),
         min: Flags.integer({
             default: 1,
@@ -186,10 +181,6 @@ Repos the org's ignore list matches are left out. Uses the same "${OrgConfigSect
                     2
                 )
             );
-            return;
-        }
-        if (flags.mermaid) {
-            this.log(ReviewDiagram.mermaid(graph));
             return;
         }
         if (isEmpty(graph.people)) {

@@ -7,7 +7,7 @@ const PLAIN = {
 };
 
 describe("ReviewChart", () => {
-    it("lines up each person's counts with a bar for what they reviewed", () => {
+    it("lines up each person's counts with what they authored against what they reviewed", () => {
         const people = [
             {
                 authored: 1,
@@ -25,12 +25,31 @@ describe("ReviewChart", () => {
             },
         ];
 
-        const result = ReviewChart.people(people, PLAIN);
+        const result = ReviewChart.people(people, { ...PLAIN, width: 70 });
 
         expect(result).toEqual([
-            "PERSON  REVIEWED  REQUESTED  AUTHORED  RECEIVED",
-            `grace   4         3          1         0         ${"█".repeat(10)}`,
-            "ada     0         0          5         4",
+            "PERSON  REVIEWED  REQUESTED  AUTHORED  RECEIVED   AUTHORED REVIEWED",
+            `grace   4         3          1         0         ${" ".repeat(7)}██│${"█".repeat(7)}▎`,
+            `ada     0         0          5         4         ${"█".repeat(9)}│`,
+        ]);
+    });
+
+    it("keeps room for the labels over each side on a narrow terminal", () => {
+        const people = [
+            {
+                authored: 2,
+                login: "ada",
+                received: 0,
+                requested: 0,
+                reviewed: 2,
+            },
+        ];
+
+        const result = ReviewChart.people(people, { ...PLAIN, width: 40 });
+
+        expect(result).toEqual([
+            "PERSON  REVIEWED  REQUESTED  AUTHORED  RECEIVED  AUTHORED REVIEWED",
+            `ada     2         0          2         0         ${"█".repeat(8)}│${"█".repeat(8)}`,
         ]);
     });
 
