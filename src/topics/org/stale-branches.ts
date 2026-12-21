@@ -1,4 +1,5 @@
 import { compact, isEmpty } from "lodash-es";
+import type { Worktree } from "../../shared/git/git.js";
 import { Git } from "../../shared/git/git.js";
 
 // merged: reachable from the default branch. landed: its changes reached the default branch as
@@ -19,6 +20,14 @@ type LocalBranch = {
 type FoundStale = {
     branch: LocalBranch;
     reason: StaleReason;
+};
+
+// A linked worktree with a detached HEAD that's stale, and why. merged and landed mean the same as
+// for a branch. unstarted means nothing would be lost but it hasn't merged: its commit is on
+// origin or another branch, or it never moved off the commit it was created at.
+type FoundDetached = {
+    reason: StaleReason;
+    worktree: Worktree;
 };
 
 const THROWAWAY_IDENTITY = {
@@ -56,6 +65,39 @@ class StaleBranches {
             const reason = await classify(repoDir, branch, target, mergedNames);
             if (reason != null) {
                 found.push({ branch, reason });
+            }
+        }
+        return found;
+    }
+
+    // The unlocked linked worktrees with a detached HEAD that's stale against
+    // origin/<defaultBranch>, and why. Ones with commits on no other branch, local or on origin,
+    // are left out. deleting is the local branches about to be deleted, which don't count.
+    static async findDetached(
+        repoDir: string,
+        defaultBranch: string,
+        worktrees: Worktree[],
+        deleting: string[]
+    ): Promise<FoundDetached[]> {
+        const target = `refs/remotes/origin/${defaultBranch}`;
+        const found: FoundDetached[] = [];
+        for (const worktree of worktrees) {
+            if (
+                worktree.isMain ||
+                worktree.locked ||
+                worktree.branch != null ||
+                worktree.head == null
+            ) {
+                continue;
+            }
+            const reason = await classifyDetached(
+                repoDir,
+                worktree,
+                target,
+                deleting
+            );
+            if (reason != null) {
+                found.push({ reason, worktree });
             }
         }
         return found;
@@ -98,6 +140,64 @@ async function classify(
         return "landed";
     }
     return branch.track === "[gone]" ? "gone" : null;
+}
+
+async function classifyDetached(
+    repoDir: string,
+    worktree: Worktree,
+    target: string,
+    deleting: string[]
+): Promise<null | StaleReason> {
+    const head = worktree.head!;
+    if (await isContainedIn(repoDir, head, [target])) {
+        // A worktree whose directory is gone has no reflog left to read.
+        return worktree.prunable || (await hasMoved(worktree.path))
+            ? "merged"
+            : "unstarted";
+    }
+    if (await hasLanded(repoDir, head, target)) {
+        return "landed";
+    }
+    const otherBranches = [
+        "--remotes",
+        ...deleting.map((name) => `--exclude=${name}`),
+        "--branches",
+    ];
+    return (await isContainedIn(repoDir, head, otherBranches))
+        ? "unstarted"
+        : null;
+}
+
+// True when every commit up to commit is reachable from refs, rev-list arguments like a ref or
+// --remotes.
+async function isContainedIn(
+    repoDir: string,
+    commit: string,
+    refs: string[]
+): Promise<boolean> {
+    const count = await Git.run(
+        repoDir,
+        "rev-list",
+        "--count",
+        commit,
+        "--not",
+        ...refs
+    );
+    return count === "0";
+}
+
+// The worktree's HEAD reflog has an entry besides the one from when it was created, which
+// git worktree add --detach leaves without a message. A worktree with no reflog at all can't be
+// told apart, so it counts as never moved, like a branch with none.
+async function hasMoved(worktreeDir: string): Promise<boolean> {
+    const subjects = await Git.run(
+        worktreeDir,
+        "reflog",
+        "show",
+        "--format=%gs",
+        "HEAD"
+    );
+    return !isEmpty(compact(subjects.split("\n")));
 }
 
 // True when every change on ref is already on target as different commits: a rebase merge (each
@@ -167,5 +267,5 @@ async function neverCommittedTo(
     );
 }
 
-export type { FoundStale, LocalBranch, StaleReason };
+export type { FoundDetached, FoundStale, LocalBranch, StaleReason };
 export { StaleBranches };

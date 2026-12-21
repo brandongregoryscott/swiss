@@ -1,4 +1,5 @@
 import { compact, isEmpty } from "lodash-es";
+import path from "node:path";
 import type { OrgConfig } from "../../shared/config/org-config.js";
 import type { Worktree } from "../../shared/git/git.js";
 import type { OrgRepo } from "../../shared/git/github.js";
@@ -9,9 +10,13 @@ import { Text } from "../../shared/text.js";
 import { OrgClone } from "./clone.js";
 import { StaleBranches } from "./stale-branches.js";
 
+// A stale branch, or a linked worktree with a detached HEAD, which is removed without deleting
+// any branch.
 type StaleBranch = {
     // The commit it pointed at when it was planned, so it's only deleted if it still does.
     commit: string;
+    detached?: boolean;
+    // The branch, or for a detached worktree its directory's name, like "fix (detached)".
     name: string;
     reason: StaleReason;
     // The default branch to switch the main worktree to first, when it has this branch checked out.
@@ -86,7 +91,9 @@ class BranchCleanup {
             const outcome = await settle(async (): Promise<BranchOutcome> => {
                 // Work may have landed on it since it was planned, like while the confirm prompt
                 // was open, which deleting it would lose.
-                await assertUnmoved(repoDir, branch);
+                await (branch.detached === true
+                    ? assertDetachedUnmoved(branch)
+                    : assertUnmoved(repoDir, branch));
                 if (branch.switchTo != null) {
                     // git switch carries uncommitted changes along, so make sure there still aren't any.
                     if (!(await isClean(repoDir))) {
@@ -110,7 +117,15 @@ class BranchCleanup {
                         branch.worktree.path
                     );
                 }
-                await Git.run(repoDir, "branch", "--quiet", "-D", branch.name);
+                if (branch.detached !== true) {
+                    await Git.run(
+                        repoDir,
+                        "branch",
+                        "--quiet",
+                        "-D",
+                        branch.name
+                    );
+                }
                 return { branch, status: "deleted" };
             });
             // A failure from settle doesn't say which branch it was.
@@ -141,6 +156,11 @@ class BranchCleanup {
             return `switched to ${branch.switchTo} and deleted`;
         }
         const worktree = branch.worktree;
+        if (branch.detached === true) {
+            return worktree!.prunable
+                ? "pruned"
+                : `removed ${Text.displayPath(worktree!.path)}`;
+        }
         return worktree == null || worktree.prunable
             ? "deleted"
             : `deleted along with ${Text.displayPath(worktree.path)}`;
@@ -217,15 +237,23 @@ class BranchCleanup {
     // Like "3 branches in 2 repos, removing 1 worktree", for asking before deleting them.
     static summarize(cleanups: RepoCleanup[]): string {
         const stale = cleanups.flatMap((cleanup) => cleanup.stale);
-        const worktrees = stale.filter((branch) => branch.worktree != null);
-        const switches = stale.filter((branch) => branch.switchTo != null);
+        const branches = stale.filter((branch) => branch.detached !== true);
+        const detached = stale.filter((branch) => branch.detached === true);
+        const worktrees = branches.filter((branch) => branch.worktree != null);
+        const switches = branches.filter((branch) => branch.switchTo != null);
+        const what = compact([
+            !isEmpty(branches) &&
+                Text.pluralize(branches.length, "branch", "branches"),
+            !isEmpty(detached) &&
+                Text.pluralize(detached.length, "detached worktree"),
+        ]);
         const sideEffects = compact([
             !isEmpty(worktrees) &&
-                `removing ${Text.pluralize(worktrees.length, "worktree")}`,
+                `removing ${Text.pluralize(worktrees.length, isEmpty(detached) ? "worktree" : "other worktree")}`,
             !isEmpty(switches) &&
                 `switching ${Text.pluralize(switches.length, "repo")} to the default branch`,
         ]);
-        return `${Text.pluralize(stale.length, "branch", "branches")} in ${Text.pluralize(cleanups.length, "repo")}${isEmpty(sideEffects) ? "" : `, ${sideEffects.join(" and ")}`}`;
+        return `${what.join(" and ")} in ${Text.pluralize(cleanups.length, "repo")}${isEmpty(sideEffects) ? "" : `, ${sideEffects.join(" and ")}`}`;
     }
 }
 
@@ -304,6 +332,37 @@ async function planRepo(
         });
     }
 
+    const detached = await StaleBranches.findDetached(
+        repoDir,
+        defaultBranch,
+        worktrees,
+        stale.map((branch) => branch.name)
+    );
+    for (const { reason, worktree } of detached) {
+        const name = `${path.basename(worktree.path)} (detached)`;
+        if (reason === "unstarted" && options.unstarted !== true) {
+            kept.push({
+                name,
+                reason,
+                why: "it's only removed with --unstarted",
+            });
+            continue;
+        }
+        const why = await worktreeBlocker(worktree);
+        if (why != null) {
+            kept.push({ name, reason, why });
+            continue;
+        }
+        stale.push({
+            commit: worktree.head!,
+            detached: true,
+            name,
+            reason,
+            switchTo: null,
+            worktree: { path: worktree.path, prunable: worktree.prunable },
+        });
+    }
+
     return { kept, repoDir, stale, status: "planned" };
 }
 
@@ -371,6 +430,27 @@ async function assertUnmoved(
     if (commit !== branch.commit) {
         throw new BranchError(
             "it has new commits since it was checked; run again to check it again"
+        );
+    }
+}
+
+// Throws unless a detached worktree is still detached at the commit it was planned at. One whose
+// directory is gone can't have moved.
+async function assertDetachedUnmoved(branch: StaleBranch): Promise<void> {
+    const worktree = branch.worktree!;
+    if (worktree.prunable) {
+        return;
+    }
+    const [ref, commit] = await Promise.all([
+        Git.run(worktree.path, "rev-parse", "--symbolic-full-name", "HEAD"),
+        Git.run(worktree.path, "rev-parse", "HEAD"),
+    ]);
+    if (ref !== "HEAD") {
+        throw new BranchError("it has a branch checked out now");
+    }
+    if (commit !== branch.commit) {
+        throw new BranchError(
+            "it has moved since it was checked; run again to check it again"
         );
     }
 }

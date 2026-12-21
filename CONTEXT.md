@@ -71,7 +71,7 @@ A selected repo's checkout at `<rootDir>/<name>`. It's ready to work in when it'
 _Avoid_: checkout, local repo
 
 **Stale branch**:
-A local branch whose work is already on the default branch, or that never had any: merged, landed (squash or rebase merged), gone (its upstream was deleted), or unstarted (never committed to, or with no reflog to tell). `org branches` deletes merged and landed ones, and gone and unstarted ones only when asked.
+A local branch whose work is already on the default branch, or that never had any: merged, landed (squash or rebase merged), gone (its upstream was deleted), or unstarted (never committed to, or with no reflog to tell). `org branches` deletes merged and landed ones, and gone and unstarted ones only when asked. A linked worktree with a detached HEAD is stale the same way, by its commit, with unstarted meaning its commit is on another branch or it never moved; `org branches` removes it without deleting any branch.
 _Avoid_: old branch, dead branch
 
 ### zsh

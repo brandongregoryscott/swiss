@@ -552,6 +552,150 @@ describe("BranchCleanup", () => {
             ]);
         });
 
+        it("removes a detached worktree whose commit is merged", async () => {
+            const repo = createRemote("widget");
+            const repoDir = cloneLocal(repo);
+            pushBranch(repoDir, "feature");
+            mergeUpstream(repo, "feature", "merge");
+            git(repoDir, "branch", "--quiet", "-D", "feature");
+            const worktreeDir = path.join(workDir, "wt-detached");
+            addDetached(repoDir, worktreeDir, "main");
+            git(
+                worktreeDir,
+                "checkout",
+                "--quiet",
+                "--detach",
+                "origin/feature"
+            );
+
+            const plan = planned(await BranchCleanup.plan(repo, config));
+
+            expect(plan.stale).toEqual([
+                {
+                    commit: git(worktreeDir, "rev-parse", "HEAD"),
+                    detached: true,
+                    name: "wt-detached (detached)",
+                    reason: "merged",
+                    switchTo: null,
+                    worktree: {
+                        path: realWorktree(repoDir, worktreeDir),
+                        prunable: false,
+                    },
+                },
+            ]);
+            expect(plan.kept).toEqual([]);
+        });
+
+        it("finds a detached worktree whose changes were squash merged", async () => {
+            const repo = createRemote("widget");
+            const repoDir = cloneLocal(repo);
+            pushBranch(repoDir, "feature", 2);
+            const worktreeDir = path.join(workDir, "wt-detached");
+            addDetached(repoDir, worktreeDir, "feature");
+            git(repoDir, "branch", "--quiet", "-D", "feature");
+            mergeUpstream(repo, "feature", "squash");
+
+            const plan = planned(await BranchCleanup.plan(repo, config));
+
+            expect(plan.stale).toMatchObject([
+                { detached: true, reason: "landed" },
+            ]);
+        });
+
+        it("keeps a detached worktree that never moved off the default branch unless asked to remove it", async () => {
+            const repo = createRemote("widget");
+            const repoDir = cloneLocal(repo);
+            addDetached(repoDir, path.join(workDir, "wt-baseline"), "main");
+
+            const plan = planned(await BranchCleanup.plan(repo, config));
+            expect(plan.stale).toEqual([]);
+            expect(plan.kept).toEqual([
+                {
+                    name: "wt-baseline (detached)",
+                    reason: "unstarted",
+                    why: "it's only removed with --unstarted",
+                },
+            ]);
+
+            const withUnstarted = planned(
+                await BranchCleanup.plan(repo, config, { unstarted: true })
+            );
+            expect(withUnstarted.stale).toMatchObject([
+                { detached: true, reason: "unstarted" },
+            ]);
+        });
+
+        it("counts a detached worktree at another branch's unmerged commit as unstarted", async () => {
+            const repo = createRemote("widget");
+            const repoDir = cloneLocal(repo);
+            pushBranch(repoDir, "feature");
+            addDetached(repoDir, path.join(workDir, "wt-before"), "feature");
+            git(repoDir, "branch", "--quiet", "-D", "feature");
+
+            const plan = planned(
+                await BranchCleanup.plan(repo, config, { unstarted: true })
+            );
+
+            expect(plan.stale).toMatchObject([
+                { name: "wt-before (detached)", reason: "unstarted" },
+            ]);
+        });
+
+        it("leaves out a detached worktree with commits on no other branch", async () => {
+            const repo = createRemote("widget");
+            const repoDir = cloneLocal(repo);
+            const worktreeDir = path.join(workDir, "wt-work");
+            addDetached(repoDir, worktreeDir, "main");
+            commit(worktreeDir, "work.txt");
+
+            const plan = planned(
+                await BranchCleanup.plan(repo, config, { unstarted: true })
+            );
+
+            expect(plan.stale).toEqual([]);
+            expect(plan.kept).toEqual([]);
+        });
+
+        it("doesn't count a branch it's deleting as somewhere a detached worktree's commit is kept", async () => {
+            const repo = createRemote("widget");
+            const repoDir = cloneLocal(repo);
+            pushBranch(repoDir, "abandoned");
+            git(repoDir, "push", "--quiet", "origin", "--delete", "abandoned");
+            addDetached(repoDir, path.join(workDir, "wt-before"), "abandoned");
+
+            const withGone = planned(
+                await BranchCleanup.plan(repo, config, {
+                    gone: true,
+                    unstarted: true,
+                })
+            );
+            const withoutGone = planned(
+                await BranchCleanup.plan(repo, config, { unstarted: true })
+            );
+
+            expect(withGone.stale.map((branch) => branch.name)).toEqual([
+                "abandoned",
+            ]);
+            expect(withoutGone.stale.map((branch) => branch.name)).toEqual([
+                "wt-before (detached)",
+            ]);
+        });
+
+        it("leaves out locked detached worktrees", async () => {
+            const repo = createRemote("widget");
+            const repoDir = cloneLocal(repo);
+            const worktreeDir = path.join(workDir, "wt-deploy");
+            addDetached(repoDir, worktreeDir, "main");
+            git(repoDir, "worktree", "lock", worktreeDir);
+
+            const plan = planned(
+                await BranchCleanup.plan(repo, config, { unstarted: true })
+            );
+
+            expect(plan.stale).toEqual([]);
+            expect(plan.kept).toEqual([]);
+        });
+
         it("reports repos that aren't cloned or aren't git repos", async () => {
             const missing = createRemote("missing");
             const notGit = createRemote("not-git");
@@ -700,6 +844,48 @@ describe("BranchCleanup", () => {
             expect(existsSync(path.join(worktreeDir, "late.txt"))).toBe(true);
             expect(git(repoDir, "branch", "--list", "feature")).not.toBe("");
         });
+
+        it("removes a detached worktree without deleting any branch", async () => {
+            const repo = createRemote("widget");
+            const repoDir = cloneLocal(repo);
+            pushBranch(repoDir, "feature");
+            const worktreeDir = path.join(workDir, "wt-baseline");
+            addDetached(repoDir, worktreeDir, "feature");
+            const plan = planned(
+                await BranchCleanup.plan(repo, config, { unstarted: true })
+            );
+
+            const outcomes = await BranchCleanup.apply(repoDir, plan.stale);
+
+            expect(outcomes).toMatchObject([
+                { branch: { detached: true }, status: "deleted" },
+            ]);
+            expect(existsSync(worktreeDir)).toBe(false);
+            expect(
+                git(repoDir, "branch", "--format=%(refname:short)").split("\n")
+            ).toEqual(["feature", "main"]);
+        });
+
+        it("leaves a detached worktree that moved after planning", async () => {
+            const repo = createRemote("widget");
+            const repoDir = cloneLocal(repo);
+            const worktreeDir = path.join(workDir, "wt-baseline");
+            addDetached(repoDir, worktreeDir, "main");
+            const plan = planned(
+                await BranchCleanup.plan(repo, config, { unstarted: true })
+            );
+            commit(worktreeDir, "late.txt");
+
+            const outcomes = await BranchCleanup.apply(repoDir, plan.stale);
+
+            expect(outcomes).toMatchObject([
+                {
+                    reason: "it has moved since it was checked; run again to check it again",
+                    status: "error",
+                },
+            ]);
+            expect(existsSync(worktreeDir)).toBe(true);
+        });
     });
 
     describe("picking", () => {
@@ -765,6 +951,49 @@ describe("BranchCleanup", () => {
             expect(BranchCleanup.summarize([cleanup("widget", [merged])])).toBe(
                 "1 branch in 1 repo"
             );
+        });
+
+        it("summarizes detached worktrees apart from branches", () => {
+            const inWorktree = {
+                ...staleBranch("feature", "merged"),
+                worktree: { path: "/repos/widget-feature", prunable: false },
+            };
+            const detached = {
+                ...staleBranch("wt (detached)", "merged"),
+                detached: true,
+                worktree: { path: "/repos/wt", prunable: false },
+            };
+
+            expect(
+                BranchCleanup.summarize([
+                    cleanup("widget", [inWorktree, detached]),
+                ])
+            ).toBe(
+                "1 branch and 1 detached worktree in 1 repo, removing 1 other worktree"
+            );
+            expect(
+                BranchCleanup.summarize([cleanup("widget", [detached])])
+            ).toBe("1 detached worktree in 1 repo");
+        });
+    });
+
+    describe("formatDeleted", () => {
+        it("says a detached worktree was removed rather than deleted", () => {
+            const detached = {
+                ...staleBranch("wt (detached)", "merged"),
+                detached: true,
+                worktree: { path: "/tmp/wt", prunable: false },
+            };
+
+            expect(BranchCleanup.formatDeleted(detached)).toBe(
+                "removed /tmp/wt"
+            );
+            expect(
+                BranchCleanup.formatDeleted({
+                    ...detached,
+                    worktree: { path: "/tmp/wt", prunable: true },
+                })
+            ).toBe("pruned");
         });
     });
 
@@ -878,6 +1107,23 @@ function addWorktree(
     );
     commit(worktreeDir, `${branch}.txt`);
     git(worktreeDir, "push", "--quiet", "--set-upstream", "origin", branch);
+}
+
+// Adds a worktree with HEAD detached at commitish, the way a baseline checkout is made.
+function addDetached(
+    repoDir: string,
+    worktreeDir: string,
+    commitish: string
+): void {
+    git(
+        repoDir,
+        "worktree",
+        "add",
+        "--quiet",
+        "--detach",
+        worktreeDir,
+        commitish
+    );
 }
 
 // Merges the remote branch into main the way GitHub would, deleting it for squash and rebase merges.

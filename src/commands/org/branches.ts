@@ -21,7 +21,7 @@ type CallbackOptions = { listStale: boolean };
 class OrgBranches extends SwissCommand {
     static override cancelled = "Nothing deleted";
 
-    static override description = `Delete local branches that have been merged into the default branch, removing the worktrees they're checked out in.
+    static override description = `Delete local branches that have been merged into the default branch, removing the worktrees they're checked out in, and remove detached worktrees whose work has merged.
 
 Every cloned repo in the org is fetched with --prune, which only updates origin/* refs. What it finds is listed, and nothing is deleted until you confirm.
 
@@ -30,6 +30,7 @@ Every cloned repo in the org is fetched with --prune, which only updates origin/
   - A branch checked out in a linked worktree is deleted along with the worktree, as long as the worktree is unlocked and has no uncommitted or untracked files. Ignored files in it, like node_modules, are deleted with it. Worktrees whose directory is already gone are pruned.
   - A merged branch checked out in the repo's main worktree is deleted after switching to the default branch, as long as there are no uncommitted or untracked files and the default branch isn't checked out in another worktree. Otherwise it's listed as kept, as is a branch that's only gone upstream.
   - Branches that were never committed to and were never pushed as their own branch (no upstream, or the default branch as upstream) are listed as kept, since they're usually ones you just created or scaffolded a worktree for. They're only deleted with --unstarted.
+  - A linked worktree with no branch checked out (a detached HEAD) is removed when its commit is merged or its changes have landed, as long as it has no uncommitted or untracked files. One whose commit is on another branch, local or on origin, but hasn't merged, like a baseline made with \`git worktree add --detach\`, or that never moved off the commit it was made at, is only removed with --unstarted. One with commits on no other branch is left alone, as is a locked one, like a \`deploy\` checkout.
 
 With --pick, every branch that can be deleted, including ones only gone upstream or never committed to, is listed by repo to pick from instead of confirming them all. Merged branches start picked, as do gone and unstarted ones when --gone or --unstarted is passed.
 
@@ -78,7 +79,7 @@ Uses the same "${OrgConfigSection.NAME}" settings as \`org sync\`; see \`<%= con
         }),
         unstarted: Flags.boolean({
             description:
-                "Also delete branches that were never committed to, along with their worktrees",
+                "Also delete branches that were never committed to, along with their worktrees, and remove detached worktrees with no commits of their own",
         }),
         yes: Flags.boolean({
             char: "y",
@@ -124,7 +125,7 @@ Uses the same "${OrgConfigSection.NAME}" settings as \`org sync\`; see \`<%= con
         );
 
         if (isEmpty(cleanups)) {
-            this.log("\nNo branches to delete");
+            this.log("\nNo branches or worktrees to delete");
             return;
         }
 

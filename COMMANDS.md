@@ -2386,7 +2386,7 @@ EXAMPLES
 
 ## `swiss org branches`
 
-Delete local branches that have been merged into the default branch, removing the worktrees they're checked out in.
+Delete local branches that have been merged into the default branch, removing the worktrees they're checked out in, and remove detached worktrees whose work has merged.
 
 ```
 USAGE
@@ -2399,10 +2399,12 @@ FLAGS
   -y, --yes                  Delete without asking first
       --dry-run              List what would be deleted without deleting anything (repos are still fetched)
       --gone                 Also delete branches whose upstream was deleted, even if they don't look merged
-      --unstarted            Also delete branches that were never committed to, along with their worktrees
+      --unstarted            Also delete branches that were never committed to, along with their worktrees, and remove
+                             detached worktrees with no commits of their own
 
 DESCRIPTION
-  Delete local branches that have been merged into the default branch, removing the worktrees they're checked out in.
+  Delete local branches that have been merged into the default branch, removing the worktrees they're checked out in,
+  and remove detached worktrees whose work has merged.
 
   Every cloned repo in the org is fetched with --prune, which only updates origin/* refs. What it finds is listed, and
   nothing is deleted until you confirm.
@@ -2419,6 +2421,11 @@ DESCRIPTION
   - Branches that were never committed to and were never pushed as their own branch (no upstream, or the default branch
   as upstream) are listed as kept, since they're usually ones you just created or scaffolded a worktree for. They're
   only deleted with --unstarted.
+  - A linked worktree with no branch checked out (a detached HEAD) is removed when its commit is merged or its changes
+  have landed, as long as it has no uncommitted or untracked files. One whose commit is on another branch, local or on
+  origin, but hasn't merged, like a baseline made with `git worktree add --detach`, or that never moved off the commit
+  it was made at, is only removed with --unstarted. One with commits on no other branch is left alone, as is a locked
+  one, like a `deploy` checkout.
 
   With --pick, every branch that can be deleted, including ones only gone upstream or never committed to, is listed by
   repo to pick from instead of confirming them all. Merged branches start picked, as do gone and unstarted ones when
