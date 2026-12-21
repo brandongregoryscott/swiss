@@ -66,6 +66,7 @@
 - [`swiss note copy [NOTE]`](#swiss-note-copy-note)
 - [`swiss note list [SEARCH]`](#swiss-note-list-search)
 - [`swiss note remove [NOTE...] [-a] [-y]`](#swiss-note-remove-note--a--y)
+- [`swiss open PATH`](#swiss-open-path)
 - [`swiss org branches`](#swiss-org-branches)
 - [`swiss org bump PACKAGE`](#swiss-org-bump-package)
 - [`swiss org config`](#swiss-org-config)
@@ -2358,6 +2359,28 @@ EXAMPLES
   Remove every note without asking
 
     $ swiss note remove --all --yes
+```
+
+## `swiss open PATH`
+
+Open a file, or a directory as a window, in VS Code.
+
+```
+USAGE
+  $ swiss open PATH
+
+ARGUMENTS
+  PATH  File or directory to open
+
+DESCRIPTION
+  Open a file, or a directory as a window, in VS Code.
+
+EXAMPLES
+  $ swiss open ~/.zshrc
+
+  Open the current directory as a VS Code window
+
+    $ swiss open .
 ```
 
 ## `swiss org branches`

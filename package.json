@@ -89,6 +89,9 @@
             "note": {
                 "description": "Jot down notes and snippets outside any repo, and copy them back later"
             },
+            "open": {
+                "description": "Open a file or directory in VS Code"
+            },
             "org": {
                 "description": "Work with every repo in a GitHub org"
             },
