@@ -1,4 +1,4 @@
-import { chunk, compact, isArray, last } from "lodash-es";
+import { chunk, compact, first, isArray, last, orderBy } from "lodash-es";
 import { CommandError, Exec } from "../exec.js";
 
 type OrgRepo = {
@@ -47,6 +47,15 @@ type PullRequestSummary = {
     number: number;
     repo: string;
     updatedAt: string;
+    url: string;
+};
+
+// A pull request opened from a branch, as gh pr list prints it.
+type BranchPullRequest = {
+    isCrossRepository: boolean;
+    isDraft: boolean;
+    number: number;
+    state: "CLOSED" | "MERGED" | "OPEN";
     url: string;
 };
 
@@ -264,6 +273,30 @@ class GitHub {
         );
     }
 
+    // The pull request from branch in repo itself, not a fork, or null when there's none.
+    static async findPullRequest(
+        repo: GitHubRepo,
+        branch: string
+    ): Promise<BranchPullRequest | null> {
+        const output = await Exec.run(
+            "gh",
+            [
+                "pr",
+                "list",
+                "--repo",
+                `${repo.owner}/${repo.name}`,
+                "--head",
+                branch,
+                "--state",
+                "all",
+                "--json",
+                "isCrossRepository,isDraft,number,state,url",
+            ],
+            { env: { GH_HOST: repo.host } }
+        );
+        return GitHub.parseBranchPullRequest(output);
+    }
+
     static isRateLimited(error: unknown): boolean {
         return (
             error instanceof CommandError && /rate limit/i.test(error.message)
@@ -294,6 +327,29 @@ class GitHub {
             "name,nameWithOwner,description,isArchived,isFork,isPrivate,pushedAt",
         ]);
         return JSON.parse(output) as OwnedRepo[];
+    }
+
+    // The open pull request in gh pr list's output, or else the newest, leaving out ones from
+    // forks that happen to use the same branch name.
+    static parseBranchPullRequest(output: string): BranchPullRequest | null {
+        const parsed: unknown = JSON.parse(output);
+        if (!isArray(parsed)) {
+            throw new CommandError(
+                "gh pr list didn't return a list of pull requests; is gh up to date?"
+            );
+        }
+        const pullRequests = orderBy(
+            (parsed as BranchPullRequest[]).filter(
+                (pullRequest) => !pullRequest.isCrossRepository
+            ),
+            (pullRequest) => pullRequest.number,
+            "desc"
+        );
+        return (
+            pullRequests.find((pullRequest) => pullRequest.state === "OPEN") ??
+            first(pullRequests) ??
+            null
+        );
     }
 
     // The repos in gh api's slurped pages of GET /orgs/{org}/repos.
@@ -483,6 +539,7 @@ function toUser(user: GhRestUser | null | undefined): GitHubUser | null {
 }
 
 export type {
+    BranchPullRequest,
     CommitsTouchingOptions,
     CommitSummary,
     CompareOptions,

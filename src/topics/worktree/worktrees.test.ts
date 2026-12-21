@@ -305,6 +305,60 @@ describe("Worktrees.status", () => {
     });
 });
 
+describe("Worktrees.describePullRequest", () => {
+    const pullRequest = {
+        isCrossRepository: false,
+        isDraft: false,
+        number: 12,
+        state: "OPEN" as const,
+        url: "https://github.com/acme/widget/pull/12",
+    };
+
+    it("shows the number and state", () => {
+        const testCases = [
+            { expected: "#12 open", pullRequest },
+            {
+                expected: "#12 draft",
+                pullRequest: { ...pullRequest, isDraft: true },
+            },
+            {
+                expected: "#12 merged",
+                pullRequest: { ...pullRequest, state: "MERGED" as const },
+            },
+            {
+                expected: "#12 closed",
+                pullRequest: {
+                    ...pullRequest,
+                    isDraft: true,
+                    state: "CLOSED" as const,
+                },
+            },
+        ];
+
+        for (const testCase of testCases) {
+            expect(
+                Worktrees.describePullRequest(testCase.pullRequest),
+                testCase.expected
+            ).toBe(testCase.expected);
+        }
+    });
+
+    it("shows a dash when the branch has none", () => {
+        const result = Worktrees.describePullRequest(null);
+
+        expect(result).toBe("—");
+    });
+
+    it("shows n/a when the lookup failed", () => {
+        const result = Worktrees.describePullRequest({
+            reason: "gh is not installed or not on PATH",
+            status: "error",
+        });
+
+        expect(result).toBe("n/a");
+    });
+});
+
 function addWorktree(branch: string, dirName = branch): string {
     const dir = path.join(workDir, dirName);
     git(repoDir, "worktree", "add", "--quiet", "-b", branch, dir);

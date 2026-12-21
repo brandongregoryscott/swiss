@@ -1,11 +1,14 @@
 import { compact, first, orderBy } from "lodash-es";
 import { realpath } from "node:fs/promises";
 import path from "node:path";
+import type { Failure } from "../../shared/errors.js";
 import type { Worktree } from "../../shared/git/git.js";
+import type { BranchPullRequest, GitHubRepo } from "../../shared/git/github.js";
 import type { RemovalPlan, Unremoved } from "../../shared/removal.js";
 import { UserError, settle } from "../../shared/errors.js";
 import { Files } from "../../shared/files.js";
 import { Git } from "../../shared/git/git.js";
+import { GitHub } from "../../shared/git/github.js";
 import { Text } from "../../shared/text.js";
 
 // A worktree with what's needed to show it in a list.
@@ -14,6 +17,9 @@ type WorktreeInfo = {
     // couldn't read its status.
     changes: null | number;
 } & Worktree;
+
+// The pull request from a worktree's branch, null when it has none, or why it couldn't be looked up.
+type PullRequestLookup = BranchPullRequest | Failure | null;
 
 type WorktreeRemovalPlan = {
     // Whether the branch is checked out in the main worktree after removing it.
@@ -30,6 +36,9 @@ type RemoveOptions = {
 class Worktrees {
     // The header of a table of worktrees.
     static readonly COLUMNS = ["", "BRANCH", "HEAD", "STATUS", "PATH"];
+
+    // The header of a table of worktrees with the pull requests from their branches.
+    static readonly STATUS_COLUMNS = ["", "BRANCH", "PR", "STATUS", "WORKTREE"];
 
     // Short branch name, like main for refs/heads/main, or "(detached)".
     static branchName(worktree: Worktree): string {
@@ -57,6 +66,22 @@ class Worktrees {
                     real.startsWith(`${worktree.path}${path.sep}`)
             ) ?? null
         );
+    }
+
+    // How a pull request shows in a table, like "#12 open": "—" when there's none, and "n/a" when
+    // it couldn't be looked up.
+    static describePullRequest(pullRequest: PullRequestLookup): string {
+        if (pullRequest == null) {
+            return "—";
+        }
+        if ("reason" in pullRequest) {
+            return "n/a";
+        }
+        const state =
+            pullRequest.state === "OPEN" && pullRequest.isDraft
+                ? "draft"
+                : pullRequest.state.toLowerCase();
+        return `#${pullRequest.number} ${state}`;
     }
 
     // The linked worktree matching query, which can be its branch, its path or its directory name.
@@ -167,6 +192,26 @@ class Worktrees {
         };
     }
 
+    // The pull request from each worktree's branch in repo, in the same order, looked up at once.
+    // A detached worktree has none.
+    static async pullRequests(
+        repo: GitHubRepo,
+        worktrees: Worktree[]
+    ): Promise<PullRequestLookup[]> {
+        return Promise.all(
+            worktrees.map((worktree) =>
+                worktree.branch == null
+                    ? null
+                    : settle(() =>
+                          GitHub.findPullRequest(
+                              repo,
+                              Worktrees.branchName(worktree)
+                          )
+                      )
+            )
+        );
+    }
+
     // Removes a linked worktree, then checks its branch out in the main worktree when asked to.
     // Everything that could stop the checkout is checked before anything is removed.
     static async remove(
@@ -247,6 +292,22 @@ class Worktrees {
             worktree.locked && "locked",
         ]).join(", ");
     }
+
+    // A worktree's row under STATUS_COLUMNS, marked with * when it's current, with pullRequest
+    // as describePullRequest shows it.
+    static statusRow(
+        worktree: WorktreeInfo,
+        current: null | Worktree,
+        pullRequest: string
+    ): string[] {
+        return [
+            worktree.path === current?.path ? "*" : "",
+            Worktrees.branchName(worktree),
+            pullRequest,
+            Worktrees.status(worktree),
+            Text.displayPath(worktree.path),
+        ];
+    }
 }
 
 class WorktreeError extends UserError {}
@@ -262,5 +323,10 @@ function needsForce(worktree: WorktreeInfo): null | string {
     return null;
 }
 
-export type { RemoveOptions, WorktreeInfo, WorktreeRemovalPlan };
+export type {
+    PullRequestLookup,
+    RemoveOptions,
+    WorktreeInfo,
+    WorktreeRemovalPlan,
+};
 export { WorktreeError, Worktrees };

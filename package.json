@@ -117,7 +117,7 @@
                 "description": "Fill out markdown tables for GitHub in the browser"
             },
             "worktree": {
-                "description": "List git worktrees, and remove them while checking out their branch in the main worktree"
+                "description": "List git worktrees and the pull requests from their branches, and remove them while checking out their branch in the main worktree"
             },
             "zsh": {
                 "description": "View and change the aliases, environment variables and PATH in your zsh startup files"

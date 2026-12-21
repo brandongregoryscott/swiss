@@ -62,6 +62,65 @@ describe("GitHub.parseOrgRepos", () => {
     });
 });
 
+describe("GitHub.parseBranchPullRequest", () => {
+    function pullRequest(
+        number: number,
+        state: string,
+        isCrossRepository = false
+    ) {
+        return {
+            isCrossRepository,
+            isDraft: false,
+            number,
+            state,
+            url: `https://github.com/acme/widget/pull/${number}`,
+        };
+    }
+
+    it("picks the open pull request over newer closed ones", () => {
+        const output = JSON.stringify([
+            pullRequest(9, "CLOSED"),
+            pullRequest(7, "OPEN"),
+            pullRequest(3, "MERGED"),
+        ]);
+
+        const result = GitHub.parseBranchPullRequest(output);
+
+        expect(result?.number).toBe(7);
+    });
+
+    it("picks the newest when none are open", () => {
+        const output = JSON.stringify([
+            pullRequest(3, "MERGED"),
+            pullRequest(9, "CLOSED"),
+        ]);
+
+        const result = GitHub.parseBranchPullRequest(output);
+
+        expect(result?.number).toBe(9);
+    });
+
+    it("leaves out pull requests from forks", () => {
+        const output = JSON.stringify([pullRequest(5, "OPEN", true)]);
+
+        const result = GitHub.parseBranchPullRequest(output);
+
+        expect(result).toBeNull();
+    });
+
+    it("returns null when the branch has none", () => {
+        const result = GitHub.parseBranchPullRequest("[]");
+
+        expect(result).toBeNull();
+    });
+
+    it("refuses output that isn't a list", () => {
+        expect(() =>
+            GitHub.parseBranchPullRequest('{"message":"Not Found"}')
+        ).toThrow(CommandError);
+    });
+});
+
 describe("GitHub.parsePullRequestSearch", () => {
     it("maps the pull requests across every slurped page", () => {
         const output = JSON.stringify([

@@ -86,6 +86,7 @@
 - [`swiss table [FILE]`](#swiss-table-file)
 - [`swiss worktree [DIR]`](#swiss-worktree-dir)
 - [`swiss worktree remove [WORKTREE...] [-a] [--no-checkout] [-f] [-y]`](#swiss-worktree-remove-worktree--a---no-checkout--f--y)
+- [`swiss worktree status [DIR]`](#swiss-worktree-status-dir)
 - [`swiss zsh alias [SEARCH]`](#swiss-zsh-alias-search)
 - [`swiss zsh alias set NAME COMMAND... [-f FILE]`](#swiss-zsh-alias-set-name-command--f-file)
 - [`swiss zsh alias unset [NAME...] [-y]`](#swiss-zsh-alias-unset-name--y)
@@ -3228,6 +3229,40 @@ EXAMPLES
   Remove a worktree by path without switching branches or asking
 
     $ swiss worktree remove ../api-hotfix --no-checkout --yes
+```
+
+## `swiss worktree status [DIR]`
+
+Show each of a repo's git worktrees with its branch, the pull request from that branch, and whether it has uncommitted changes.
+
+```
+USAGE
+  $ swiss worktree status [DIR]
+
+ARGUMENTS
+  [DIR]  [default: .] Directory in the repo whose worktrees to show
+
+DESCRIPTION
+  Show each of a repo's git worktrees with its branch, the pull request from that branch, and whether it has uncommitted
+  changes.
+
+  PR is the branch's open pull request on GitHub, like "#12 open" or "#12 draft", or when it has none open, its newest
+  one, like "#9 merged". Pull requests from forks with a branch of the same name don't count. It's "—" when the branch
+  has never had one, or the worktree is detached. Pull requests are looked up with gh, all at once; "n/a" means the
+  lookup failed, like when gh isn't signed in to the repo's host, or origin isn't on GitHub, and why is said below the
+  table.
+
+  STATUS and the * marking the worktree you're in are the same as in `swiss worktree`.
+
+ALIASES
+  $ swiss wt status
+
+EXAMPLES
+  $ swiss worktree status
+
+  Show the worktrees of another repo
+
+    $ swiss worktree status ~/code/api
 ```
 
 ## `swiss zsh alias [SEARCH]`
