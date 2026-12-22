@@ -41,18 +41,23 @@ STATUS and the * marking the worktree you're in are the same as in \`<%= config.
         const pullRequests =
             repo == null ? null : await Worktrees.pullRequests(repo, worktrees);
 
-        this.table([
-            Worktrees.STATUS_COLUMNS,
-            ...worktrees.map((worktree, index) =>
-                Worktrees.statusRow(
-                    worktree,
-                    current,
-                    pullRequests == null
-                        ? "n/a"
-                        : Worktrees.describePullRequest(pullRequests[index]!)
-                )
-            ),
-        ]);
+        this.table(
+            [
+                Worktrees.STATUS_COLUMNS,
+                ...worktrees.map((worktree, index) =>
+                    Worktrees.statusRow(
+                        worktree,
+                        current,
+                        pullRequests == null
+                            ? "n/a"
+                            : Worktrees.describePullRequest(
+                                  pullRequests[index]!
+                              )
+                    )
+                ),
+            ],
+            { stripes: true }
+        );
         if (pullRequests == null) {
             this.log(
                 this.style(

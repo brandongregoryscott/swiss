@@ -16,6 +16,8 @@ type TableOptions = {
     // Cut lines short to fit the terminal. Off for lists whose last column you need in full, like
     // paths about to be deleted.
     fit?: boolean;
+    // Shade every other row, so a row in a long, wide table can be followed across its columns.
+    stripes?: boolean;
 };
 
 // Flags every list command takes.
@@ -280,15 +282,23 @@ abstract class SwissCommand extends Command {
 
     // Prints rows as a table with a bold header row, fitted to the terminal unless fit is false.
     protected table(rows: string[][], options: TableOptions = {}): void {
+        const width = this.terminal.width;
         const [header, ...lines] = Text.table(
             rows,
-            options.fit === false ? undefined : this.terminal.width
+            options.fit === false ? undefined : width
         );
         this.log(this.style("bold", header!));
         for (const [index, line] of lines.entries()) {
-            this.log(
-                options.dim?.(index) === true ? this.style("dim", line) : line
-            );
+            const striped =
+                options.stripes === true &&
+                index % 2 === 1 &&
+                process.stdout.hasColors?.(256) === true;
+            const padded = striped ? line.padEnd(width ?? 0) : line;
+            const styled =
+                options.dim?.(index) === true
+                    ? this.style("dim", padded)
+                    : padded;
+            this.log(striped ? stripe(styled) : styled);
         }
     }
 }
@@ -305,6 +315,11 @@ function searchArg(many: string, fields: string) {
     return Args.string({
         description: `Only show ${many} whose ${fields} contains this, ignoring case, or matches a glob like 'AWS_*'`,
     });
+}
+
+// line on a dark gray background, which styleText has no style for.
+function stripe(line: string): string {
+    return `\u001B[48;5;236m${line}\u001B[49m`;
 }
 
 export {
