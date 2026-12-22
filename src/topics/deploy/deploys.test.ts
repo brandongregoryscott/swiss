@@ -23,6 +23,7 @@ import {
     vi,
 } from "vitest";
 import type { DeployRepo } from "../../shared/config/deploy-config.js";
+import { GitHub } from "../../shared/git/github.js";
 import { Deploys } from "./deploys.js";
 
 let workDir: string;
@@ -64,6 +65,7 @@ beforeEach(() => {
 });
 
 afterEach(() => {
+    vi.restoreAllMocks();
     rmSync(workDir, { force: true, recursive: true });
 });
 
@@ -242,6 +244,124 @@ describe("Deploys.planUse", () => {
         const result = await Deploys.planUse([repo], ["src"], worktree);
 
         expect(result).toEqual([{ repo, worktree }]);
+    });
+
+    it("takes a directory that exists as a path, even when it looks like a pull request number", async () => {
+        const worktree = path.join(workDir, "6100");
+        git(repo.path, "worktree", "add", "--quiet", "-b", "feature", worktree);
+        const pullRequest = vi.spyOn(GitHub, "pullRequest");
+
+        const result = await Deploys.planUse([repo], ["6100"], workDir);
+
+        expect(result).toEqual([{ repo, worktree }]);
+        expect(pullRequest).not.toHaveBeenCalled();
+    });
+
+    it("finds a worktree by its branch", async () => {
+        const worktree = addWorktree("TRK-1140-repo-selection");
+
+        const result = await Deploys.planUse(
+            [repo],
+            ["TRK-1140-repo-selection"],
+            repo.path
+        );
+
+        expect(result).toEqual([{ repo, worktree }]);
+    });
+
+    it("finds the worktree with a pull request's branch from its number", async () => {
+        const worktree = addWorktree("feature");
+        git(
+            repo.path,
+            "remote",
+            "add",
+            "origin",
+            "git@github.com:acme/app.git"
+        );
+        const pullRequest = vi.spyOn(GitHub, "pullRequest").mockResolvedValue({
+            headRefName: "feature",
+            isCrossRepository: false,
+            number: 6100,
+            state: "OPEN",
+        });
+
+        const result = await Deploys.planUse([repo], ["#6100"], repo.path);
+
+        expect(result).toEqual([{ repo, worktree }]);
+        expect(pullRequest).toHaveBeenCalledWith(
+            { host: "github.com", name: "app", owner: "acme" },
+            6100
+        );
+    });
+
+    it("names a pull request's branch when no worktree has it checked out", async () => {
+        git(
+            repo.path,
+            "remote",
+            "add",
+            "origin",
+            "git@github.com:acme/app.git"
+        );
+        vi.spyOn(GitHub, "pullRequest").mockResolvedValue({
+            headRefName: "feature",
+            isCrossRepository: false,
+            number: 6100,
+            state: "OPEN",
+        });
+
+        await expect(
+            Deploys.planUse([repo], ["6100"], repo.path)
+        ).rejects.toThrow(
+            "app's pull request #6100 is from feature, which no worktree has checked out"
+        );
+    });
+
+    it("takes main for the repo's main worktree, whichever branch it has checked out", async () => {
+        git(repo.path, "checkout", "--quiet", "-b", "other");
+
+        const result = await Deploys.planUse([repo], ["main"], workDir);
+
+        expect(result).toEqual([{ repo, worktree: repo.path }]);
+    });
+
+    it("takes master for the repo's main worktree", async () => {
+        const result = await Deploys.planUse([repo], ["master"], workDir);
+
+        expect(result).toEqual([{ repo, worktree: repo.path }]);
+    });
+
+    it("rejects a branch that worktrees of two repos have checked out", async () => {
+        const other: DeployRepo = {
+            checkout: path.join(workDir, "deploy", "other"),
+            copy: [],
+            name: "other",
+            path: path.join(workDir, "other"),
+        };
+        mkdirSync(other.path);
+        git(other.path, "init", "--quiet", "--initial-branch=main");
+        git(other.path, "commit", "--quiet", "--allow-empty", "-m", "Initial");
+        addWorktree("feature");
+        git(
+            other.path,
+            "worktree",
+            "add",
+            "--quiet",
+            "-b",
+            "feature",
+            path.join(workDir, "other-feature")
+        );
+
+        await expect(
+            Deploys.planUse([repo, other], ["feature"], repo.path)
+        ).rejects.toThrow(/feature matches worktrees of more than one repo/);
+    });
+
+    it("names the repos searched when nothing matches", async () => {
+        await expect(
+            Deploys.planUse([repo], ["nothing"], repo.path)
+        ).rejects.toThrow(
+            "nothing isn't a directory, or the branch, directory name or pull request number of a worktree of a repo to deploy (app)"
+        );
     });
 
     it("rejects a worktree of a repo that isn't configured", async () => {

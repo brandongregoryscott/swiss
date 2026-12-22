@@ -1,5 +1,12 @@
 import { formatDistanceStrict } from "date-fns";
-import { isBoolean, isEmpty, isPlainObject, isString } from "lodash-es";
+import {
+    compact,
+    first,
+    isBoolean,
+    isEmpty,
+    isPlainObject,
+    isString,
+} from "lodash-es";
 import {
     copyFile,
     mkdir,
@@ -12,9 +19,12 @@ import {
 import { tmpdir } from "node:os";
 import path from "node:path";
 import type { DeployRepo } from "../../shared/config/deploy-config.js";
+import type { Worktree } from "../../shared/git/git.js";
+import type { NumberedPullRequest } from "../../shared/git/github.js";
 import { nullIfMissing, UserError } from "../../shared/errors.js";
 import { Files } from "../../shared/files.js";
 import { Git } from "../../shared/git/git.js";
+import { GitHub } from "../../shared/git/github.js";
 import { Text } from "../../shared/text.js";
 
 type WorktreeSource = {
@@ -57,7 +67,27 @@ type WorktreeSnapshot = {
     uncommitted: boolean;
 };
 
+type RepoWorktrees = {
+    repo: DeployRepo;
+    worktrees: Worktree[];
+};
+
+type WorktreeMatch = {
+    repo: DeployRepo;
+    worktree: Worktree;
+};
+
+type PullRequestMatch = {
+    pullRequest: NumberedPullRequest;
+    repo: DeployRepo;
+    worktree: undefined | Worktree;
+};
+
 const LOCK_REASON = "swiss deploy checkout";
+
+const MAIN_WORKTREE_ALIASES = ["main", "master"];
+
+const PULL_REQUEST_NUMBER = /^#?(\d+)$/;
 
 class Deploys {
     static readonly COLUMNS = [
@@ -183,16 +213,18 @@ class Deploys {
 
     static async planUse(
         repos: DeployRepo[],
-        dirs: string[],
+        queries: string[],
         cwd = process.cwd()
     ): Promise<DeployTarget[]> {
         const commonDirs = await Promise.all(
             repos.map((repo) => commonDirOf(repo.path).catch(() => null))
         );
         const targets: DeployTarget[] = [];
-        for (const dir of dirs) {
-            const resolved = path.resolve(cwd, dir);
-            await Files.requireDirectory(resolved);
+        for (const query of queries) {
+            const dir = path.resolve(cwd, query);
+            const resolved = (await Files.isDirectory(dir))
+                ? dir
+                : await findWorktree(repos, query, cwd);
             const root = await Git.repoRoot(resolved);
             if (root == null) {
                 throw new DeployError(
@@ -384,6 +416,61 @@ async function fetchOrigin(repo: DeployRepo, pull: boolean): Promise<void> {
     }
 }
 
+async function findWorktree(
+    repos: DeployRepo[],
+    query: string,
+    cwd: string
+): Promise<string> {
+    const listed = await listWorktrees(repos);
+    const named = compact(
+        await Promise.all(
+            listed.map(async ({ repo, worktrees }) => {
+                const worktree =
+                    (await Git.findWorktree(worktrees, query, cwd)) ??
+                    onBranch(worktrees, query);
+                return worktree == null ? null : { repo, worktree };
+            })
+        )
+    );
+    if (!isEmpty(named)) {
+        return onlyMatch(query, named);
+    }
+
+    const number = PULL_REQUEST_NUMBER.exec(query)?.[1];
+    if (number != null) {
+        const found = await pullRequestWorktrees(listed, Number(number));
+        const checkedOut = found.filter(
+            (match): match is PullRequestMatch & WorktreeMatch =>
+                match.worktree != null
+        );
+        const open = checkedOut.filter(
+            (match) => match.pullRequest.state === "OPEN"
+        );
+        if (!isEmpty(checkedOut)) {
+            return onlyMatch(query, open.length === 1 ? open : checkedOut);
+        }
+        if (!isEmpty(found)) {
+            throw new DeployError(
+                `${found.map((match) => `${match.repo.name}'s pull request #${number} is from ${match.pullRequest.headRefName}`).join(", and ")}, which no worktree has checked out`
+            );
+        }
+    }
+
+    if (MAIN_WORKTREE_ALIASES.includes(query)) {
+        return onlyMatch(
+            query,
+            listed.map(({ repo, worktrees }) => ({
+                repo,
+                worktree: worktrees.find((worktree) => worktree.isMain)!,
+            }))
+        );
+    }
+
+    throw new DeployError(
+        `${query} isn't a directory, or the branch, directory name or pull request number of a worktree of a repo to deploy (${repos.map((repo) => repo.name).join(", ")})`
+    );
+}
+
 async function freshness(repo: DeployRepo, deploy: Deploy): Promise<string> {
     const { source } = deploy;
     if (source.kind === "branch") {
@@ -434,6 +521,64 @@ function isDeploy(value: unknown): value is Deploy {
         isBoolean(source.uncommitted) &&
         (source.branch === null || isString(source.branch))
     );
+}
+
+async function listWorktrees(repos: DeployRepo[]): Promise<RepoWorktrees[]> {
+    const listed = await Promise.all(
+        repos.map(async (repo) => {
+            const worktrees = await Git.listWorktrees(repo.path).catch(
+                () => null
+            );
+            return worktrees == null
+                ? null
+                : {
+                      repo,
+                      worktrees: worktrees.filter(
+                          (worktree) => !worktree.prunable
+                      ),
+                  };
+        })
+    );
+    return compact(listed);
+}
+
+function onBranch(worktrees: Worktree[], branch: string): undefined | Worktree {
+    return worktrees.find(
+        (worktree) =>
+            worktree.branch != null && Git.branchName(worktree) === branch
+    );
+}
+
+function onlyMatch(query: string, matches: WorktreeMatch[]): string {
+    if (matches.length > 1) {
+        throw new DeployError(
+            `${query} matches worktrees of more than one repo, ${matches.map((match) => `${match.repo.name}'s at ${Text.displayPath(match.worktree.path)}`).join(" and ")}; give the path of the one to deploy`
+        );
+    }
+    return first(matches)!.worktree.path;
+}
+
+async function pullRequestWorktrees(
+    listed: RepoWorktrees[],
+    number: number
+): Promise<PullRequestMatch[]> {
+    const found = await Promise.all(
+        listed.map(async ({ repo, worktrees }) => {
+            const origin = await Git.originRepo(repo.path);
+            const pullRequest =
+                origin == null
+                    ? null
+                    : await GitHub.pullRequest(origin, number);
+            return pullRequest == null
+                ? null
+                : {
+                      pullRequest,
+                      repo,
+                      worktree: onBranch(worktrees, pullRequest.headRefName),
+                  };
+        })
+    );
+    return compact(found);
 }
 
 async function record(

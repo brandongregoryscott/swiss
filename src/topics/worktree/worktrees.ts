@@ -40,13 +40,6 @@ class Worktrees {
     // The header of a table of worktrees with the pull requests from their branches.
     static readonly STATUS_COLUMNS = ["", "BRANCH", "PR", "STATUS", "WORKTREE"];
 
-    // Short branch name, like main for refs/heads/main, or "(detached)".
-    static branchName(worktree: Worktree): string {
-        return worktree.branch == null
-            ? "(detached)"
-            : worktree.branch.replace(/^refs\/heads\//, "");
-    }
-
     // The worktree dir is in, or null when it's in none of them.
     static async containing(
         worktrees: Worktree[],
@@ -82,28 +75,6 @@ class Worktrees {
                 ? "draft"
                 : pullRequest.state.toLowerCase();
         return `#${pullRequest.number} ${state}`;
-    }
-
-    // The linked worktree matching query, which can be its branch, its path or its directory name.
-    static async find<T extends Worktree>(
-        worktrees: T[],
-        query: string,
-        cwd = process.cwd()
-    ): Promise<T | undefined> {
-        const linked = worktrees.filter((worktree) => !worktree.isMain);
-        // Resolved through symlinks, like macOS's /tmp, since git reports the real path.
-        const resolved = await realpath(path.resolve(cwd, query)).catch(() =>
-            path.resolve(cwd, query)
-        );
-        return (
-            linked.find(
-                (worktree) =>
-                    worktree.branch != null &&
-                    Worktrees.branchName(worktree) === query
-            ) ??
-            linked.find((worktree) => worktree.path === resolved) ??
-            linked.find((worktree) => path.basename(worktree.path) === query)
-        );
     }
 
     // The worktrees of the repo dir is in, main first, with how many files have changed in each.
@@ -144,7 +115,7 @@ class Worktrees {
         const found = new Map<string, WorktreeInfo>();
         const missing: string[] = [];
         for (const query of queries) {
-            const worktree = await Worktrees.find(worktrees, query);
+            const worktree = await Git.findWorktree(worktrees, query);
             if (worktree == null) {
                 missing.push(query);
             } else {
@@ -203,10 +174,7 @@ class Worktrees {
                 worktree.branch == null
                     ? null
                     : settle(() =>
-                          GitHub.findPullRequest(
-                              repo,
-                              Worktrees.branchName(worktree)
-                          )
+                          GitHub.findPullRequest(repo, Git.branchName(worktree))
                       )
             )
         );
@@ -262,7 +230,7 @@ class Worktrees {
                 main.path,
                 "checkout",
                 "--quiet",
-                Worktrees.branchName(worktree)
+                Git.branchName(worktree)
             );
         }
     }
@@ -272,7 +240,7 @@ class Worktrees {
     static row(worktree: WorktreeInfo, current: null | Worktree): string[] {
         return [
             worktree.path === current?.path ? "*" : "",
-            Worktrees.branchName(worktree),
+            Git.branchName(worktree),
             worktree.head?.slice(0, 7) ?? "",
             Worktrees.status(worktree),
             Text.displayPath(worktree.path),
@@ -302,7 +270,7 @@ class Worktrees {
     ): string[] {
         return [
             worktree.path === current?.path ? "*" : "",
-            Worktrees.branchName(worktree),
+            Git.branchName(worktree),
             pullRequest,
             Worktrees.status(worktree),
             Text.displayPath(worktree.path),

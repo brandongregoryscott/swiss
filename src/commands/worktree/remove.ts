@@ -9,6 +9,7 @@ import {
     REMOVE_HELP,
     SwissCommand,
 } from "../../shared/command.js";
+import { Git } from "../../shared/git/git.js";
 import { Text } from "../../shared/text.js";
 import { WorktreeError, Worktrees } from "../../topics/worktree/worktrees.js";
 
@@ -95,14 +96,14 @@ If you're in a worktree being removed, cd out of it afterwards.`;
         await this.removeItems<WorktreeInfo>({
             afterwards: (items) =>
                 plan?.checkout === true
-                    ? `Then checks out ${Worktrees.branchName(first(items)!)} in ${Text.displayPath(main.path)}`
+                    ? `Then checks out ${Git.branchName(first(items)!)} in ${Text.displayPath(main.path)}`
                     : null,
             choices: async () =>
                 worktrees
                     .filter((worktree) => !worktree.isMain)
                     .map((worktree) => ({
                         hint: `${Worktrees.status(worktree)}, ${Text.displayPath(worktree.path)}`,
-                        label: Worktrees.branchName(worktree),
+                        label: Git.branchName(worktree),
                         value: worktree.path,
                     })),
             columns: ["BRANCH", "PATH", "STATUS"],
@@ -110,7 +111,7 @@ If you're in a worktree being removed, cd out of it afterwards.`;
             hint: (removed) => {
                 const notes = compact([
                     plan?.checkout === true &&
-                        `Checked out ${Worktrees.branchName(first(removed)!)} in ${Text.displayPath(main.path)}`,
+                        `Checked out ${Git.branchName(first(removed)!)} in ${Text.displayPath(main.path)}`,
                     removed.some(
                         (worktree) => worktree.path === current?.path
                     ) &&
@@ -134,7 +135,7 @@ If you're in a worktree being removed, cd out of it afterwards.`;
                 return plan;
             },
             row: (worktree) => [
-                Worktrees.branchName(worktree),
+                Git.branchName(worktree),
                 Text.displayPath(worktree.path),
                 Worktrees.status(worktree),
             ],

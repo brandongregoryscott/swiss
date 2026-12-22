@@ -1,5 +1,6 @@
 import { compact, isEmpty } from "lodash-es";
 import { realpath } from "node:fs/promises";
+import path from "node:path";
 import type { GitHubRepo } from "./github.js";
 import { CommandError, Exec } from "../exec.js";
 
@@ -28,6 +29,13 @@ type GitRunOptions = {
 const GIT_ENV = { GIT_TERMINAL_PROMPT: "0" };
 
 class Git {
+    // Short branch name, like main for refs/heads/main, or "(detached)".
+    static branchName(worktree: Worktree): string {
+        return worktree.branch == null
+            ? "(detached)"
+            : worktree.branch.replace(/^refs\/heads\//, "");
+    }
+
     // The files with uncommitted changes, counting untracked ones unless untracked is false.
     // Ignored files don't count.
     static async changedFiles(
@@ -65,6 +73,28 @@ class Git {
             return `origin is ${originUrl}, not ${org}/${name}`;
         }
         return null;
+    }
+
+    // The linked worktree matching query, which can be its branch, its path or its directory name.
+    static async findWorktree<T extends Worktree>(
+        worktrees: T[],
+        query: string,
+        cwd = process.cwd()
+    ): Promise<T | undefined> {
+        const linked = worktrees.filter((worktree) => !worktree.isMain);
+        // Resolved through symlinks, like macOS's /tmp, since git reports the real path.
+        const resolved = await realpath(path.resolve(cwd, query)).catch(() =>
+            path.resolve(cwd, query)
+        );
+        return (
+            linked.find(
+                (worktree) =>
+                    worktree.branch != null &&
+                    Git.branchName(worktree) === query
+            ) ??
+            linked.find((worktree) => worktree.path === resolved) ??
+            linked.find((worktree) => path.basename(worktree.path) === query)
+        );
     }
 
     static async listWorktrees(repoDir: string): Promise<Worktree[]> {

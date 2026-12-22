@@ -19,6 +19,7 @@ import {
     vi,
 } from "vitest";
 import type { WorktreeInfo } from "./worktrees.js";
+import { Git } from "../../shared/git/git.js";
 import { Worktrees } from "./worktrees.js";
 
 let workDir: string;
@@ -66,7 +67,7 @@ describe("Worktrees.list", () => {
 
         expect(
             worktrees.map((worktree) => ({
-                branch: Worktrees.branchName(worktree),
+                branch: Git.branchName(worktree),
                 changes: worktree.changes,
                 isMain: worktree.isMain,
                 path: worktree.path,
@@ -90,30 +91,6 @@ describe("Worktrees.list", () => {
         await expect(Worktrees.list(workDir)).rejects.toThrow(
             "isn't in a git repo"
         );
-    });
-});
-
-describe("Worktrees.find", () => {
-    it("finds a linked worktree by branch, path or directory name", async () => {
-        const featureDir = addWorktree("feature", "feature-dir");
-        const worktrees = await Worktrees.list(repoDir);
-
-        expect((await Worktrees.find(worktrees, "feature"))?.path).toBe(
-            featureDir
-        );
-        expect(
-            (await Worktrees.find(worktrees, "../feature-dir", repoDir))?.path
-        ).toBe(featureDir);
-        expect((await Worktrees.find(worktrees, "feature-dir"))?.path).toBe(
-            featureDir
-        );
-    });
-
-    it("never finds the main worktree", async () => {
-        const worktrees = await Worktrees.list(repoDir);
-
-        expect(await Worktrees.find(worktrees, "main")).toBeUndefined();
-        expect(await Worktrees.find(worktrees, repoDir)).toBeUndefined();
     });
 });
 
@@ -237,12 +214,12 @@ describe("Worktrees.planRemoval", () => {
             { checkout: true, force: false }
         );
 
-        expect(
-            plan.items.map((worktree) => Worktrees.branchName(worktree))
-        ).toEqual(["clean"]);
+        expect(plan.items.map((worktree) => Git.branchName(worktree))).toEqual([
+            "clean",
+        ]);
         expect(
             plan.blocked.map(({ item, reason }) => [
-                Worktrees.branchName(item),
+                Git.branchName(item),
                 reason,
             ])
         ).toEqual([

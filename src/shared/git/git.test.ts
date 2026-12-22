@@ -104,6 +104,40 @@ describe("Git", () => {
         });
     });
 
+    describe("findWorktree", () => {
+        it("finds a linked worktree by branch, path or directory name", async () => {
+            const featureDir = path.join(workDir, "feature-dir");
+            git(
+                repoDir,
+                "worktree",
+                "add",
+                "--quiet",
+                "-b",
+                "feature",
+                featureDir
+            );
+            const worktrees = await Git.listWorktrees(repoDir);
+
+            expect((await Git.findWorktree(worktrees, "feature"))?.path).toBe(
+                featureDir
+            );
+            expect(
+                (await Git.findWorktree(worktrees, "../feature-dir", repoDir))
+                    ?.path
+            ).toBe(featureDir);
+            expect(
+                (await Git.findWorktree(worktrees, "feature-dir"))?.path
+            ).toBe(featureDir);
+        });
+
+        it("never finds the main worktree", async () => {
+            const worktrees = await Git.listWorktrees(repoDir);
+
+            expect(await Git.findWorktree(worktrees, "main")).toBeUndefined();
+            expect(await Git.findWorktree(worktrees, repoDir)).toBeUndefined();
+        });
+    });
+
     describe("originRepo", () => {
         it("reads the origin remote, or null when there isn't one", async () => {
             expect(await Git.originRepo(repoDir)).toBeNull();

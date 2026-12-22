@@ -59,6 +59,13 @@ type BranchPullRequest = {
     url: string;
 };
 
+type NumberedPullRequest = {
+    headRefName: string;
+    isCrossRepository: boolean;
+    number: number;
+    state: "CLOSED" | "MERGED" | "OPEN";
+};
+
 type ReviewEvent =
     | { at: string; kind: "requested"; reviewer: GitHubUser }
     | { at: string; kind: "reviewed"; reviewer: GitHubUser };
@@ -427,6 +434,36 @@ class GitHub {
             });
     }
 
+    static async pullRequest(
+        repo: GitHubRepo,
+        number: number
+    ): Promise<null | NumberedPullRequest> {
+        try {
+            const output = await Exec.run(
+                "gh",
+                [
+                    "pr",
+                    "view",
+                    String(number),
+                    "--repo",
+                    `${repo.owner}/${repo.name}`,
+                    "--json",
+                    "headRefName,isCrossRepository,number,state",
+                ],
+                { env: { GH_HOST: repo.host } }
+            );
+            return JSON.parse(output) as NumberedPullRequest;
+        } catch (error) {
+            if (
+                error instanceof CommandError &&
+                /could not resolve to a pullrequest/i.test(error.message)
+            ) {
+                return null;
+            }
+            throw error;
+        }
+    }
+
     static async rateLimit(
         scmHost: string,
         resource: RateLimitResource = "core"
@@ -546,6 +583,7 @@ export type {
     Comparison,
     GitHubRepo,
     GitHubUser,
+    NumberedPullRequest,
     OrgRepo,
     OwnedRepo,
     PullRequestOptions,

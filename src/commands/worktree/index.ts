@@ -3,6 +3,7 @@ import path from "node:path";
 import type { WorktreeInfo } from "../../topics/worktree/worktrees.js";
 import { LIST_FLAGS, listHelp, SwissCommand } from "../../shared/command.js";
 import { Editor } from "../../shared/editor.js";
+import { Git } from "../../shared/git/git.js";
 import { Text } from "../../shared/text.js";
 import { Worktrees } from "../../topics/worktree/worktrees.js";
 
@@ -44,7 +45,7 @@ To remove one and check its branch out in the main worktree, use \`<%= config.bi
             action: "open it in VS Code",
             choice: (worktree) => ({
                 hint: `${Worktrees.status(worktree)}, ${Text.displayPath(worktree.path)}`,
-                label: `${worktree.path === current?.path ? "* " : ""}${Worktrees.branchName(worktree)}`,
+                label: `${worktree.path === current?.path ? "* " : ""}${Git.branchName(worktree)}`,
             }),
             columns: Worktrees.COLUMNS,
             empty: "No worktrees",

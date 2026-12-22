@@ -928,6 +928,12 @@ DESCRIPTION
   watch, is pointed at once. Deploying moves it onto other code, which the environment picks up like any other edit, so
   its config never changes when you switch what's running.
 
+  Each WORKTREE is a directory in a worktree, the current one when none is given. Instead of a path, it can be a
+  worktree's branch or directory name, the number of the pull request from a worktree's branch, like 6100 or #6100, or
+  main or master for a repo's main worktree, whichever branch it has checked out. These are looked up in the worktrees
+  of every repo to deploy, and pull requests on GitHub with gh, where the open one wins when the number matches in more
+  than one repo. A path that exists always wins.
+
   Each worktree's files are snapshotted into a commit no branch points to, so its own index and git status stay as they
   are. A worktree with nothing uncommitted deploys its HEAD. Every path is checked before anything moves, and each
   checkout is created the first time it's deployed to. Its files git ignores, like node_modules, are kept between
@@ -958,6 +964,18 @@ EXAMPLES
   Deploy worktrees of two repos at once
 
     $ swiss deploy use ~/code/api/.worktrees/feature ~/code/web
+
+  Deploy the worktree with pull request #6100's branch checked out
+
+    $ swiss deploy use 6100
+
+  Deploy the worktree with branch feature/login
+
+    $ swiss deploy use feature/login
+
+  Deploy the repo's main worktree
+
+    $ swiss deploy use main
 ```
 
 ## `swiss docker`
