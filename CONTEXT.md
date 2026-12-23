@@ -56,6 +56,28 @@ _Avoid_: stash, WIP commit
 What a deploy checkout was last deployed from: a worktree or a branch. `deploy status` compares it with the checkout to say whether deploying again would change anything.
 _Avoid_: origin, upstream
 
+### hunk
+
+**Review**:
+One pull request opened in Hunk with `swiss hunk`, and everything saved about it: the notes, each reviewer's report, and the diff they were made on. Opening the pull request again picks the same review back up.
+_Avoid_: session, which is Hunk's word for one open window
+
+**Reviewer**:
+A prompt in `~/reviewer-agents` that Claude Code runs over a pull request, as `<name>.md` with its settings in frontmatter. It returns comments and a summary, and swiss does the rest. swiss knows nothing about particular reviewers.
+_Avoid_: persona, agent, bot
+
+**Note**:
+A comment on a line of the diff, from a reviewer or typed by you. A comment a reviewer returned is a note once it's on the diff.
+_Avoid_: finding, annotation
+
+**Lost note**:
+A note you typed whose line isn't in the pull request's diff any more. The side pane lists it. A reviewer's note is deleted instead.
+_Avoid_: stale note, orphan
+
+**Report**:
+What one reviewer had to say besides its notes: its summary, how it grouped the files, and comments on files the diff doesn't show. The side pane shows it.
+_Avoid_: result, findings
+
 ### org
 
 **Syncable repo**:

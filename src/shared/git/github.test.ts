@@ -121,6 +121,67 @@ describe("GitHub.parseBranchPullRequest", () => {
     });
 });
 
+describe("GitHub.parsePullRequestDetails", () => {
+    it("combines comments, reviews and review comments, and names each check's state", () => {
+        const output = JSON.stringify({
+            author: { login: "ada" },
+            baseRefName: "main",
+            body: "Adds a widget",
+            comments: [{ author: { login: "bob" }, body: "Nice" }],
+            headRefName: "widget",
+            headRefOid: "abc123",
+            isDraft: false,
+            labels: [{ name: "feature" }],
+            number: 7,
+            reviews: [
+                { author: null, body: "One thing" },
+                { author: { login: "bob" }, body: "" },
+            ],
+            state: "OPEN",
+            statusCheckRollup: [
+                { conclusion: "SUCCESS", name: "test", status: "COMPLETED" },
+                { conclusion: "", name: "lint", status: "IN_PROGRESS" },
+                { context: "deploy", state: "PENDING" },
+            ],
+            title: "Add widget",
+            url: "https://github.com/acme/app/pull/7",
+        });
+        const reviewComments = JSON.stringify([
+            [
+                {
+                    body: "Rename this",
+                    line: null,
+                    original_line: 4,
+                    path: "app.ts",
+                    user: { login: "bob" },
+                },
+            ],
+        ]);
+
+        const result = GitHub.parsePullRequestDetails(output, reviewComments);
+
+        expect(result).toEqual({
+            author: "ada",
+            baseRefName: "main",
+            body: "Adds a widget",
+            checks: ["test: success", "lint: in_progress", "deploy: pending"],
+            comments: [
+                { author: "bob", body: "Nice", location: null },
+                { author: null, body: "One thing", location: null },
+                { author: "bob", body: "Rename this", location: "app.ts:4" },
+            ],
+            headRefName: "widget",
+            headSha: "abc123",
+            isDraft: false,
+            labels: ["feature"],
+            number: 7,
+            state: "OPEN",
+            title: "Add widget",
+            url: "https://github.com/acme/app/pull/7",
+        });
+    });
+});
+
 describe("GitHub.parsePullRequestSearch", () => {
     it("maps the pull requests across every slurped page", () => {
         const output = JSON.stringify([

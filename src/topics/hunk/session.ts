@@ -1,94 +1,152 @@
-import type { GitHubRepo } from "../../shared/git/github.js";
-import type { Comment } from "./comments.js";
-import { UserError } from "../../shared/errors.js";
+import { compact, first, isEmpty } from "lodash-es";
+import type { FilePatch, Position } from "./patch.js";
 import { Exec } from "../../shared/exec.js";
-import { Sidecar } from "./sidecar.js";
 
-type SessionList = {
-    sessions: Array<{
-        review?: { id: string; repository: string };
-        sessionId: string;
-    }>;
+type SessionComment = {
+    author: string;
+    details: null | string;
+    location: Position | SessionReply;
+    path: string;
+    summary: string;
 };
 
-type SessionGet = {
-    session: { sessionId: string };
+type SessionReply = {
+    replyTo: string;
+};
+
+type SessionNote = {
+    body: string;
+    filePath: string;
+    noteId: string;
+};
+
+type SessionList = {
+    sessions: Array<{ pid: number; sessionId: string }>;
 };
 
 type SessionReview = {
-    review: {
-        files?: Array<{ path: string }>;
-    };
+    review: { files: FilePatch[] };
+};
+
+type AppliedComments = {
+    result: { applied: Array<{ commentId: string }> };
+};
+
+type SessionNotes = {
+    comments: SessionNote[];
 };
 
 class HunkSession {
-    static async applyComments(
-        sessionId: string,
-        comments: Comment[]
-    ): Promise<string> {
-        return Exec.run(
-            "hunk",
-            [
-                "session",
-                "comment",
-                "apply",
-                sessionId,
-                "--stdin",
-                "--focus",
-                "--json",
-            ],
-            { input: JSON.stringify({ comments }) }
-        );
+    readonly #id: string;
+
+    constructor(id: string) {
+        this.#id = id;
     }
 
-    // The live Hunk session reviewing repo's PR: a real git-backed session (`hunk diff`/
-    // `hunk show`) matches by repo root, and a patch-based one (`hunk gh pr`) matches by the
-    // slug and PR number `session list` reports for the launch cwd.
-    static async findSessionId(
-        repoPath: string,
-        repo: GitHubRepo,
-        prNumber: number
-    ): Promise<string> {
-        try {
-            const raw = await Exec.run("hunk", [
-                "session",
-                "get",
-                "--repo",
-                repoPath,
-                "--json",
-            ]);
-            return (JSON.parse(raw) as SessionGet).session.sessionId;
-        } catch {
-            // Fall through to session list.
-        }
-
-        const slug = Sidecar.slug(repo);
-        const list = JSON.parse(
+    static async find(pid: number): Promise<HunkSession | null> {
+        const { sessions } = JSON.parse(
             await Exec.run("hunk", ["session", "list", "--json"])
         ) as SessionList;
-        const match = list.sessions.find(
-            (session) =>
-                session.review?.repository === slug &&
-                session.review?.id === `#${prNumber}`
-        );
-        if (match == null) {
-            throw new UserError(
-                `No live Hunk session for ${slug}#${prNumber}. Open one first: run \`hunk gh pr ${prNumber}\` from inside ${repoPath} (or \`hunk diff\`), then re-run this command.`
-            );
-        }
-        return match.sessionId;
+        const session = sessions.find((candidate) => candidate.pid === pid);
+        return session == null ? null : new HunkSession(session.sessionId);
     }
 
-    static async knownFiles(sessionId: string): Promise<Set<string>> {
-        const raw = await Exec.run("hunk", [
-            "session",
-            "review",
-            sessionId,
-            "--json",
-        ]);
-        const { review } = JSON.parse(raw) as SessionReview;
-        return new Set((review.files ?? []).map((file) => file.path));
+    async add(comments: SessionComment[]): Promise<string[]> {
+        const before = new Set(
+            (await this.notes()).map(({ noteId }) => noteId)
+        );
+        try {
+            return await this.#apply(comments);
+        } catch (error) {
+            const added = (await this.notes()).filter(
+                ({ noteId }) => !before.has(noteId)
+            );
+            const ids = comments.map((comment) => {
+                const index = added.findIndex(
+                    ({ body, filePath }) =>
+                        filePath === comment.path && body === bodyOf(comment)
+                );
+                return index === -1
+                    ? null
+                    : first(added.splice(index, 1))!.noteId;
+            });
+            const missing = comments.filter((_, index) => ids[index] == null);
+            if (missing.length === comments.length) {
+                throw error;
+            }
+            const retried = await this.#apply(missing);
+            return ids.map((id) => id ?? retried.shift()!);
+        }
+    }
+
+    async files(): Promise<FilePatch[]> {
+        const { review } = JSON.parse(
+            await Exec.run("hunk", [
+                "session",
+                "review",
+                this.#id,
+                "--include-patch",
+                "--json",
+            ])
+        ) as SessionReview;
+        return review.files.map(({ patch, path }) => ({ patch, path }));
+    }
+
+    async notes(): Promise<SessionNote[]> {
+        const { comments } = JSON.parse(
+            await Exec.run("hunk", [
+                "session",
+                "comment",
+                "list",
+                this.#id,
+                "--type",
+                "all",
+                "--json",
+            ])
+        ) as SessionNotes;
+        return comments;
+    }
+
+    async remove(noteId: string): Promise<void> {
+        await Exec.run("hunk", ["session", "comment", "rm", this.#id, noteId]);
+    }
+
+    async #apply(comments: SessionComment[]): Promise<string[]> {
+        if (isEmpty(comments)) {
+            return [];
+        }
+        const output = await Exec.run(
+            "hunk",
+            ["session", "comment", "apply", this.#id, "--stdin", "--json"],
+            {
+                input: JSON.stringify({
+                    comments: comments.map(
+                        ({ author, details, location, path, summary }) => ({
+                            author,
+                            rationale: details ?? undefined,
+                            summary,
+                            ...("replyTo" in location
+                                ? location
+                                : {
+                                      filePath: path,
+                                      [location.side === "new"
+                                          ? "newLine"
+                                          : "oldLine"]: location.line,
+                                  }),
+                        })
+                    ),
+                }),
+            }
+        );
+        return (JSON.parse(output) as AppliedComments).result.applied.map(
+            ({ commentId }) => commentId
+        );
     }
 }
 
+function bodyOf(comment: SessionComment): string {
+    return compact([comment.summary, comment.details]).join("\n\n");
+}
+
+export type { SessionComment };
 export { HunkSession };

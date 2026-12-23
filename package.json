@@ -11,7 +11,8 @@
     "files": [
         "/assets",
         "/bin",
-        "/dist"
+        "/dist",
+        "/hunk-extensions"
     ],
     "engines": {
         "node": ">=22.13"
@@ -78,7 +79,7 @@
                 "description": "Git workflows with recovery checks"
             },
             "hunk": {
-                "description": "Push bootstraps context review and persona reviewer findings into a live Hunk session as review comments"
+                "description": "Review pull requests in Hunk, with comments from the reviewers you pick"
             },
             "jq": {
                 "description": "Query JSON with jq, find paths in it, compare it, and run common queries without writing jq"

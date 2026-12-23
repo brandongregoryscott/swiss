@@ -48,6 +48,8 @@
 - [`swiss gen uuid`](#swiss-gen-uuid)
 - [`swiss git squash MESSAGE... [--from BRANCH]`](#swiss-git-squash-message---from-branch)
 - [`swiss help [COMMAND]`](#swiss-help-command)
+- [`swiss hunk [PULLREQUEST] [-a | -n | -r <value>...]`](#swiss-hunk-pullrequest--a---n---r-value)
+- [`swiss hunk reviewers`](#swiss-hunk-reviewers)
 - [`swiss jq FILTER [FILE]`](#swiss-jq-filter-file)
 - [`swiss jq count-by ARRAY FIELD [FILE]`](#swiss-jq-count-by-array-field-file)
 - [`swiss jq csv ARRAY FIELDS [FILE]`](#swiss-jq-csv-array-fields-file)
@@ -1699,6 +1701,73 @@ FLAGS
 
 DESCRIPTION
   Display help for swiss.
+```
+
+## `swiss hunk [PULLREQUEST] [-a | -n | -r <value>...]`
+
+Review a pull request in Hunk, with comments from the reviewers you pick.
+
+```
+USAGE
+  $ swiss hunk [PULLREQUEST] [-a | -n | -r <value>...]
+
+ARGUMENTS
+  [PULLREQUEST]  The pull request's number, URL or owner/repo#number; the current branch's by default
+
+FLAGS
+  -a, --all                  Run every reviewer
+  -n, --no-reviewers         Open it without running any
+  -r, --reviewer=<value>...  Run this reviewer; repeat it for more
+
+DESCRIPTION
+  Review a pull request in Hunk, with comments from the reviewers you pick.
+
+  Hunk opens right away, and each reviewer's comments appear as it finishes. Quitting stops any still running. Your
+  notes and theirs are saved as they're added, so running this again picks the review back up. After new commits, notes
+  move with their code: a reviewer's note is dropped when its code is gone, and yours is listed in the side pane
+  instead.
+
+  Reviewers are prompts in ~/reviewer-agents, listed by `swiss hunk reviewers`. They run in Claude Code, reading a
+  temporary checkout of the pull request that's removed when you quit. Nothing is posted to GitHub, except that a
+  reviewer set up to can edit the description and labels of a pull request you opened.
+
+  A review unused for 30 days is deleted, unless it has notes you wrote.
+
+EXAMPLES
+  Pick reviewers for a pull request in this repo
+
+    $ swiss hunk 123
+
+  Read it, with the notes saved last time
+
+    $ swiss hunk 123 --no-reviewers
+
+  Run two reviewers on a pull request in any repo
+
+    $ swiss hunk https://github.com/acme/app/pull/123 -r style -r security
+```
+
+## `swiss hunk reviewers`
+
+List the reviewers `swiss hunk` can run on a pull request.
+
+```
+USAGE
+  $ swiss hunk reviewers [-t]
+
+FLAGS
+  -t, --table  Print a table instead of picking from a list; the default when there's no terminal or the output is piped
+
+DESCRIPTION
+  List the reviewers `swiss hunk` can run on a pull request.
+
+  In a terminal, pick from a list: type to filter, and Enter to open it in VS Code. The list stays open until Esc.
+  --table prints a table instead, which is what happens when there's no terminal or the output is piped.
+
+  Each is a Markdown prompt called <name>.md in ~/reviewer-agents, or $SWISS_REVIEWER_AGENTS_DIR.
+
+EXAMPLES
+  $ swiss hunk reviewers
 ```
 
 ## `swiss jq FILTER [FILE]`

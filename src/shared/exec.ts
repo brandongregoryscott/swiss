@@ -15,12 +15,17 @@ type RunOptions = {
     okExitCodes?: number[];
     // Return the output as it is, rather than trimming whitespace from its ends.
     raw?: boolean;
+    signal?: AbortSignal;
     // Return stderr instead of stdout, for tools that report there, like ffmpeg's filters.
     stderr?: boolean;
     timeoutMs?: number;
 };
 
-type InteractiveOptions = { cwd?: string };
+type InteractiveOptions = {
+    cwd?: string;
+    env?: NodeJS.ProcessEnv;
+    signal?: AbortSignal;
+};
 
 type PickOutputResult = { stderr?: string; stdout?: string };
 
@@ -35,6 +40,8 @@ class Exec {
         return new Promise((resolve, reject) => {
             const child = spawn(command, args, {
                 cwd: options.cwd,
+                env: { ...process.env, ...options.env },
+                signal: options.signal,
                 stdio: "inherit",
             });
             child.on("error", (error) => {
@@ -64,6 +71,7 @@ class Exec {
                 cwd: options.cwd,
                 env: { ...process.env, ...options.env },
                 maxBuffer: 64 * 1024 * 1024,
+                signal: options.signal,
                 timeout: options.timeoutMs,
             });
             if (options.input != null) {

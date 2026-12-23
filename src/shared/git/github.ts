@@ -1,4 +1,12 @@
-import { chunk, compact, first, isArray, last, orderBy } from "lodash-es";
+import {
+    chunk,
+    compact,
+    first,
+    isArray,
+    isEmpty,
+    last,
+    orderBy,
+} from "lodash-es";
 import { CommandError, Exec } from "../exec.js";
 
 type OrgRepo = {
@@ -64,6 +72,70 @@ type NumberedPullRequest = {
     isCrossRepository: boolean;
     number: number;
     state: "CLOSED" | "MERGED" | "OPEN";
+};
+
+type PullRequestComment = {
+    author: null | string;
+    body: string;
+    location: null | string;
+};
+
+type PullRequestDetails = {
+    author: string;
+    baseRefName: string;
+    body: string;
+    checks: string[];
+    comments: PullRequestComment[];
+    headRefName: string;
+    headSha: string;
+    isDraft: boolean;
+    labels: string[];
+    number: number;
+    state: "CLOSED" | "MERGED" | "OPEN";
+    title: string;
+    url: string;
+};
+
+type GhCheck = {
+    conclusion?: null | string;
+    context?: string;
+    name?: string;
+    state?: string;
+    status?: string;
+};
+
+type GhPullRequestDetails = {
+    author: { login: string };
+    baseRefName: string;
+    body: string;
+    comments: Array<{ author: { login: string } | null; body: string }>;
+    headRefName: string;
+    headRefOid: string;
+    isDraft: boolean;
+    labels: Array<{ name: string }>;
+    number: number;
+    reviews: Array<{
+        author: { login: string } | null;
+        body: string;
+        state: string;
+    }>;
+    state: "CLOSED" | "MERGED" | "OPEN";
+    statusCheckRollup: GhCheck[] | null;
+    title: string;
+    url: string;
+};
+
+type GhReviewComment = {
+    body: string;
+    line: null | number;
+    original_line: null | number;
+    path: string;
+    user: GhRestUser | null;
+};
+
+type LabelChanges = {
+    add: string[];
+    remove: string[];
 };
 
 type ReviewEvent =
@@ -281,6 +353,46 @@ class GitHub {
     }
 
     // The pull request from branch in repo itself, not a fork, or null when there's none.
+    static async editPullRequestBody(
+        repo: GitHubRepo,
+        number: number,
+        body: string
+    ): Promise<void> {
+        await Exec.run(
+            "gh",
+            [
+                "pr",
+                "edit",
+                String(number),
+                "--repo",
+                `${repo.owner}/${repo.name}`,
+                "--body-file",
+                "-",
+            ],
+            { env: { GH_HOST: repo.host }, input: body }
+        );
+    }
+
+    static async editPullRequestLabels(
+        repo: GitHubRepo,
+        number: number,
+        changes: LabelChanges
+    ): Promise<void> {
+        await Exec.run(
+            "gh",
+            [
+                "pr",
+                "edit",
+                String(number),
+                "--repo",
+                `${repo.owner}/${repo.name}`,
+                ...changes.add.flatMap((label) => ["--add-label", label]),
+                ...changes.remove.flatMap((label) => ["--remove-label", label]),
+            ],
+            { env: { GH_HOST: repo.host } }
+        );
+    }
+
     static async findPullRequest(
         repo: GitHubRepo,
         branch: string
@@ -307,6 +419,26 @@ class GitHub {
     static isRateLimited(error: unknown): boolean {
         return (
             error instanceof CommandError && /rate limit/i.test(error.message)
+        );
+    }
+
+    static async listLabels(repo: GitHubRepo): Promise<string[]> {
+        const output = await Exec.run(
+            "gh",
+            [
+                "label",
+                "list",
+                "--repo",
+                `${repo.owner}/${repo.name}`,
+                "--limit",
+                "500",
+                "--json",
+                "name",
+            ],
+            { env: { GH_HOST: repo.host } }
+        );
+        return (JSON.parse(output) as Array<{ name: string }>).map(
+            ({ name }) => name
         );
     }
 
@@ -375,6 +507,52 @@ class GitHub {
             sshUrl: repo.ssh_url,
             url: repo.html_url,
         }));
+    }
+
+    static parsePullRequestDetails(
+        output: string,
+        reviewCommentsOutput: string
+    ): PullRequestDetails {
+        const details = JSON.parse(output) as GhPullRequestDetails;
+        const reviewComments = (
+            JSON.parse(reviewCommentsOutput) as GhReviewComment[][]
+        ).flat();
+        return {
+            author: details.author.login,
+            baseRefName: details.baseRefName,
+            body: details.body,
+            checks: (details.statusCheckRollup ?? []).map(
+                (check) =>
+                    `${check.name ?? check.context ?? "check"}: ${checkState(check)}`
+            ),
+            comments: [
+                ...details.comments.map((comment) => ({
+                    author: comment.author?.login ?? null,
+                    body: comment.body,
+                    location: null,
+                })),
+                ...details.reviews
+                    .filter(({ body }) => !isEmpty(body))
+                    .map((review) => ({
+                        author: review.author?.login ?? null,
+                        body: review.body,
+                        location: null,
+                    })),
+                ...reviewComments.map((comment) => ({
+                    author: comment.user?.login ?? null,
+                    body: comment.body,
+                    location: `${comment.path}:${comment.line ?? comment.original_line ?? "?"}`,
+                })),
+            ],
+            headRefName: details.headRefName,
+            headSha: details.headRefOid,
+            isDraft: details.isDraft,
+            labels: details.labels.map(({ name }) => name),
+            number: details.number,
+            state: details.state,
+            title: details.title,
+            url: details.url,
+        };
     }
 
     static parsePullRequestSearch(output: string): PullRequestSummary[] {
@@ -464,21 +642,57 @@ class GitHub {
         }
     }
 
-    static async pullRequestDiff(
+    static async pullRequestBody(
         repo: GitHubRepo,
         number: number
     ): Promise<string> {
-        return Exec.run(
+        const output = await Exec.run(
             "gh",
             [
                 "pr",
-                "diff",
+                "view",
                 String(number),
                 "--repo",
                 `${repo.owner}/${repo.name}`,
+                "--json",
+                "body",
             ],
             { env: { GH_HOST: repo.host } }
         );
+        return (JSON.parse(output) as Pick<GhPullRequestDetails, "body">).body;
+    }
+
+    static async pullRequestDetails(
+        repo: GitHubRepo,
+        number: number
+    ): Promise<PullRequestDetails> {
+        const env = { GH_HOST: repo.host };
+        const [details, reviewComments] = await Promise.all([
+            Exec.run(
+                "gh",
+                [
+                    "pr",
+                    "view",
+                    String(number),
+                    "--repo",
+                    `${repo.owner}/${repo.name}`,
+                    "--json",
+                    "author,baseRefName,body,comments,headRefName,headRefOid,isDraft,labels,number,reviews,state,statusCheckRollup,title,url",
+                ],
+                { env }
+            ),
+            Exec.run(
+                "gh",
+                [
+                    "api",
+                    "--paginate",
+                    "--slurp",
+                    `repos/${repo.owner}/${repo.name}/pulls/${number}/comments?per_page=100`,
+                ],
+                { env }
+            ),
+        ]);
+        return GitHub.parsePullRequestDetails(details, reviewComments);
     }
 
     static async rateLimit(
@@ -570,6 +784,16 @@ class GitHub {
         );
     }
 
+    static async token(scmHost: string): Promise<string> {
+        return Exec.run("gh", ["auth", "token", "--hostname", scmHost]);
+    }
+
+    static async viewer(scmHost: string): Promise<string> {
+        return Exec.run("gh", ["api", "user", "--jq", ".login"], {
+            env: { GH_HOST: scmHost },
+        });
+    }
+
     static webUrl(repo: GitHubRepo): string {
         return `https://${repo.host}/${repo.owner}/${repo.name}`;
     }
@@ -584,6 +808,13 @@ function pullRequestQuery(
         per_page: String(perPage),
         q: `org:${org} is:pr updated:${updated}`,
     }).toString();
+}
+
+function checkState(check: GhCheck): string {
+    const state = [check.conclusion, check.state, check.status].find(
+        (candidate) => candidate != null && !isEmpty(candidate)
+    );
+    return (state ?? "pending").toLowerCase();
 }
 
 function toUser(user: GhRestUser | null | undefined): GitHubUser | null {
@@ -603,6 +834,8 @@ export type {
     NumberedPullRequest,
     OrgRepo,
     OwnedRepo,
+    PullRequestComment,
+    PullRequestDetails,
     PullRequestOptions,
     PullRequestSummary,
     RateLimit,
