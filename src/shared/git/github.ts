@@ -464,6 +464,23 @@ class GitHub {
         }
     }
 
+    static async pullRequestDiff(
+        repo: GitHubRepo,
+        number: number
+    ): Promise<string> {
+        return Exec.run(
+            "gh",
+            [
+                "pr",
+                "diff",
+                String(number),
+                "--repo",
+                `${repo.owner}/${repo.name}`,
+            ],
+            { env: { GH_HOST: repo.host } }
+        );
+    }
+
     static async rateLimit(
         scmHost: string,
         resource: RateLimitResource = "core"

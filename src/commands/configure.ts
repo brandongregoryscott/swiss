@@ -3,6 +3,7 @@ import { SwissCommand } from "../shared/command.js";
 import { ConfigFile } from "../shared/config/config.js";
 import { ZshConfigSection } from "../shared/config/zsh-config.js";
 import { Text } from "../shared/text.js";
+import { HunkExtension } from "../topics/configure/hunk-extension.js";
 import { Skills } from "../topics/configure/skills.js";
 import { TerminalProfile } from "../topics/configure/terminal-profile.js";
 import { configureZsh } from "../topics/zsh/configure.js";
@@ -60,6 +61,12 @@ Applies settings and bundled configuration files for your platform, reporting wh
                 );
             }
         }
+        const extension = await HunkExtension.install();
+        this.log(
+            extension.status === "skipped"
+                ? `Hunk extension skipped: ${Text.displayPath(extension.path)} exists and isn't a link`
+                : `Hunk extension ${extension.status}: ${Text.displayPath(extension.path)}`
+        );
     }
 }
 

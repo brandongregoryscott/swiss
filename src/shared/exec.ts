@@ -9,6 +9,8 @@ type Output = { stderr?: string; stdout?: string };
 type RunOptions = {
     cwd?: string;
     env?: NodeJS.ProcessEnv;
+    // Piped to the command's stdin, for input too large for argv, like a diff or a prompt.
+    input?: string;
     // Non-zero exit codes that still count as success, like lsof's 1 when it finds nothing.
     okExitCodes?: number[];
     // Return the output as it is, rather than trimming whitespace from its ends.
@@ -58,12 +60,16 @@ class Exec {
         options: RunOptions = {}
     ): Promise<string> {
         try {
-            const result = await execFileAsync(command, args, {
+            const promise = execFileAsync(command, args, {
                 cwd: options.cwd,
                 env: { ...process.env, ...options.env },
                 maxBuffer: 64 * 1024 * 1024,
                 timeout: options.timeoutMs,
             });
+            if (options.input != null) {
+                promise.child.stdin?.end(options.input);
+            }
+            const result = await promise;
             return pickOutput(result, options);
         } catch (error) {
             const { code } = error as { code?: number | string };

@@ -1,16 +1,9 @@
 import { sortBy } from "lodash-es";
-import {
-    lstat,
-    mkdir,
-    readdir,
-    readlink,
-    symlink,
-    unlink,
-} from "node:fs/promises";
+import { mkdir, readdir } from "node:fs/promises";
 import { homedir } from "node:os";
 import path from "node:path";
 import { fileURLToPath } from "node:url";
-import { nullIfMissing } from "../../shared/errors.js";
+import { linkEntry } from "../../shared/symlink.js";
 
 type LinkedSkill = {
     name: string;
@@ -52,34 +45,10 @@ class Skills {
             linked.push({
                 name,
                 path: destination,
-                status: await Skills.#linkOne(source, destination),
+                status: await linkEntry(source, destination, "dir"),
             });
         }
         return linked;
-    }
-
-    static async #linkOne(
-        source: string,
-        destination: string
-    ): Promise<LinkedSkill["status"]> {
-        const existing = await lstat(destination).catch(nullIfMissing);
-        if (existing == null) {
-            await symlink(source, destination, "dir");
-            return "added";
-        }
-        if (!existing.isSymbolicLink()) {
-            return "skipped";
-        }
-        const target = path.resolve(
-            path.dirname(destination),
-            await readlink(destination)
-        );
-        if (target === source) {
-            return "unchanged";
-        }
-        await unlink(destination);
-        await symlink(source, destination, "dir");
-        return "updated";
     }
 }
 
