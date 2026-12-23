@@ -47,6 +47,29 @@ describe("ReviewPrompt.build", () => {
             "1. app.ts:1: First\n2. app.ts:1 (dismissed): Second"
         );
     });
+
+    it("puts the user's replies under the comment they answer", () => {
+        const first = note({ key: "first", summary: "Why widen this?" });
+        const second = note({ key: "second", summary: "Rename it" });
+        const reply = note({
+            author: "user",
+            key: "reply",
+            parentKey: "first",
+            source: "user",
+            summary: "This is intentional.",
+        });
+
+        const result = ReviewPrompt.build(
+            subject({
+                notes: [first, second, reply],
+                previous: [first, second],
+            })
+        );
+
+        expect(result).toContain(
+            "1. app.ts:1: Why widen this?\n   Reply from the user: This is intentional.\n2. app.ts:1: Rename it"
+        );
+    });
 });
 
 describe("ReviewPrompt.schema", () => {
@@ -77,6 +100,7 @@ function subject(
         files: [{ patch: "@@ -0,0 +1 @@\n+new", path: "app.ts" }],
         instructions: "Check style.",
         labels: [],
+        notes: [],
         previous: [],
         pullRequest: PULL_REQUEST,
         ...fields,

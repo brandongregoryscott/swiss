@@ -3,6 +3,7 @@ import type { PullRequestDetails } from "../../shared/git/github.js";
 import type { Note } from "./notes.js";
 import type { FilePatch } from "./patch.js";
 import { Text } from "../../shared/text.js";
+import { Notes } from "./notes.js";
 import { Patch } from "./patch.js";
 
 type ReviewSubject = {
@@ -10,6 +11,7 @@ type ReviewSubject = {
     files: FilePatch[];
     instructions: string;
     labels: string[];
+    notes: Note[];
     previous: Note[];
     pullRequest: PullRequestDetails;
 };
@@ -22,7 +24,7 @@ const COMMENT_WIDTH = 1500;
 
 class ReviewPrompt {
     static build(subject: ReviewSubject): string {
-        const { files, instructions, previous, pullRequest } = subject;
+        const { files, instructions, notes, previous, pullRequest } = subject;
         return compact([
             `Review pull request #${pullRequest.number}, "${pullRequest.title}". Your working directory is a checkout of it at commit ${pullRequest.headSha}. Read the surrounding code there before judging a change.`,
             `<instructions>\n${instructions}\n</instructions>`,
@@ -32,7 +34,10 @@ class ReviewPrompt {
             section("discussion", discussion(pullRequest)),
             isEmpty(previous)
                 ? null
-                : section("your_previous_comments", previousComments(previous)),
+                : section(
+                      "your_previous_comments",
+                      previousComments(previous, notes)
+                  ),
             section("diff", Patch.render(files, DIFF_BUDGET)),
         ]).join("\n\n");
     }
@@ -94,7 +99,7 @@ function outputRules(subject: ReviewSubject): string {
         "- fileClusters: only when the instructions ask for the files to be grouped.",
         isEmpty(previous)
             ? null
-            : "- resolved: the numbers of your previous comments that the code has since dealt with. Your other previous comments are still on the diff, so don't repeat them, and don't raise dismissed ones again.",
+            : "- resolved: the numbers of your previous comments that the code has since dealt with. Your other previous comments are still on the diff, so don't repeat them, and don't raise dismissed ones again. Where the user has replied to one, take the reply as their answer: don't argue the same point in a new comment, and let it inform the summary and any score.",
         editsPullRequest
             ? `- pullRequestEdit: the edit to the description and labels that the instructions ask for, which is made for you. find is text that occurs exactly once in the current description, copied exactly, and replace is what goes in its place. Leave find empty to add replace at the end. Change nothing else. The repo's labels are: ${labels.join(", ")}.`
             : "- Leave out any step that edits the description or labels.",
@@ -133,13 +138,24 @@ function discussion(pullRequest: PullRequestDetails): string {
         .join("\n\n");
 }
 
-function previousComments(previous: Note[]): string {
+function previousComments(previous: Note[], notes: Note[]): string {
     return previous
         .map((note, index) => {
             const status = note.status === "dismissed" ? " (dismissed)" : "";
-            return `${index + 1}. ${note.path ?? "?"}:${note.line}${status}: ${compact([note.summary, note.details]).join(" ")}`;
+            const replies = Notes.replies(notes, note).map(
+                (reply) =>
+                    `   Reply from ${reply.source === "user" ? "the user" : reply.author}: ${noteText(reply)}`
+            );
+            return [
+                `${index + 1}. ${note.path ?? "?"}:${note.line}${status}: ${noteText(note)}`,
+                ...replies,
+            ].join("\n");
         })
         .join("\n");
+}
+
+function noteText(note: Note): string {
+    return compact([note.summary, note.details]).join(" ");
 }
 
 function section(name: string, text: string): string {

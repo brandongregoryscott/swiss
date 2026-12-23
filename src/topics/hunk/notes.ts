@@ -147,16 +147,22 @@ class Notes {
     }
 
     static hasReplies(notes: Note[], note: Note): boolean {
-        return notes.some(
-            ({ parentKey, status }) =>
-                parentKey === note.key && status === "placed"
-        );
+        return !isEmpty(Notes.replies(notes, note));
     }
 
     static locate(notes: Note[], sessionNoteId: string, path: string): Note[] {
         return notes.map((note) =>
             note.sessionNoteId === sessionNoteId ? { ...note, path } : note
         );
+    }
+
+    static replies(notes: Note[], note: Note): Note[] {
+        return notes
+            .filter(
+                ({ parentKey, status }) =>
+                    parentKey === note.key && status === "placed"
+            )
+            .flatMap((reply) => [reply, ...Notes.replies(notes, reply)]);
     }
 }
 

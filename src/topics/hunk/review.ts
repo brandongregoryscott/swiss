@@ -281,20 +281,20 @@ class Review {
 
     async #runReviewer(reviewer: Reviewer, context: RunContext): Promise<void> {
         const { pullRequest, repo, store, viewer } = this.#options;
-        const previous = store
-            .notes()
-            .filter(
-                ({ author, parentKey, source, status }) =>
-                    author === reviewer.name &&
-                    parentKey == null &&
-                    source === "agent" &&
-                    status !== "lost"
-            );
+        const notes = store.notes();
+        const previous = notes.filter(
+            ({ author, parentKey, source, status }) =>
+                author === reviewer.name &&
+                parentKey == null &&
+                source === "agent" &&
+                status !== "lost"
+        );
         const subject = {
             editsPullRequest: this.#canEdit(reviewer),
             files: context.files,
             instructions: await Reviewers.instructions(reviewer),
             labels: context.labels,
+            notes,
             previous,
             pullRequest,
         };
