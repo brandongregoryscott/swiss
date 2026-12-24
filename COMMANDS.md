@@ -2636,7 +2636,7 @@ DESCRIPTION
   Settings live in the "org" section of ~/.config/swiss/config.json (or $XDG_CONFIG_HOME/swiss/config.json), which is
   plain JSON:
 
-  name           The GitHub org (required)
+  name           The GitHub org or user (required)
   cloneProtocol  ssh or https [default: ssh]
   ignore         Skip repos matching any of these globs [default: none]
   rootDir        Repos live at <rootDir>/<repo>, with no org folder [default: ~]
@@ -2654,7 +2654,7 @@ EXAMPLES
 
 ## `swiss org sync`
 
-Clone any missing repos from a GitHub org and fast-forward the default branch of the ones already cloned.
+Clone any missing repos from a GitHub org or user and fast-forward the default branch of the ones already cloned.
 
 ```
 USAGE
@@ -2665,7 +2665,7 @@ FLAGS
       --dry-run              Show what would be cloned or updated without changing anything (repos are still fetched)
 
 DESCRIPTION
-  Clone any missing repos from a GitHub org and fast-forward the default branch of the ones already cloned.
+  Clone any missing repos from a GitHub org or user and fast-forward the default branch of the ones already cloned.
 
   Repos that aren't at <rootDir>/<repo> yet are cloned. For the rest, the local default branch is fast-forwarded to
   origin whatever branch you have checked out:
@@ -2687,7 +2687,7 @@ DESCRIPTION
   Settings live in the "org" section of ~/.config/swiss/config.json (or $XDG_CONFIG_HOME/swiss/config.json), which is
   plain JSON:
 
-  name           The GitHub org (required)
+  name           The GitHub org or user (required)
   cloneProtocol  ssh or https [default: ssh]
   ignore         Skip repos matching any of these globs [default: none]
   rootDir        Repos live at <rootDir>/<repo>, with no org folder [default: ~]

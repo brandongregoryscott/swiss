@@ -1,5 +1,5 @@
-import { describe, expect, it } from "vitest";
-import { CommandError } from "../exec.js";
+import { afterEach, describe, expect, it, vi } from "vitest";
+import { CommandError, Exec } from "../exec.js";
 import { GitHub } from "./github.js";
 
 describe("GitHub.parseOrgRepos", () => {
@@ -58,6 +58,40 @@ describe("GitHub.parseOrgRepos", () => {
     it("refuses a list that isn't pages of repos", () => {
         expect(() => GitHub.parseOrgRepos('[{"name":"widget"}]')).toThrow(
             CommandError
+        );
+    });
+});
+
+describe("GitHub.listOrgRepos", () => {
+    afterEach(() => {
+        vi.restoreAllMocks();
+    });
+
+    it.each([
+        ["an org", "acme", "Organization", "orgs/acme/repos?per_page=100"],
+        [
+            "the signed-in user, private repos included",
+            "Ada",
+            "User",
+            "user/repos?affiliation=owner&per_page=100",
+        ],
+        ["another user", "bob", "User", "users/bob/repos?per_page=100"],
+    ])("lists the repos of %s", async (_, name, type, endpoint) => {
+        const run = vi
+            .spyOn(Exec, "run")
+            .mockImplementation(async (_command, args) => {
+                if (args[1] === `users/${name}`) {
+                    return type;
+                }
+                return args[1] === "user" ? "ada" : "[[]]";
+            });
+
+        await GitHub.listOrgRepos(name, "ghe.example.com");
+
+        expect(run).toHaveBeenLastCalledWith(
+            "gh",
+            ["api", "--paginate", "--slurp", endpoint],
+            { env: { GH_HOST: "ghe.example.com" } }
         );
     });
 });

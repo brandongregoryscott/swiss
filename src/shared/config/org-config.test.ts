@@ -50,7 +50,9 @@ describe("OrgConfigSection", () => {
         it("requires name", () => {
             expect(() =>
                 OrgConfigSection.parse(orgSection({ scmHost: "github.com" }))
-            ).toThrow("config.json: org.name must be set to a GitHub org");
+            ).toThrow(
+                "config.json: org.name must be set to a GitHub org or user"
+            );
         });
 
         it("rejects an unsupported cloneProtocol", () => {

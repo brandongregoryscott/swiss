@@ -553,9 +553,10 @@ class GitHub {
         org: string,
         scmHost: string
     ): Promise<OrgRepo[]> {
+        const endpoint = await GitHub.#repoListEndpoint(org, scmHost);
         const output = await Exec.run(
             "gh",
-            ["api", "--paginate", "--slurp", `orgs/${org}/repos?per_page=100`],
+            ["api", "--paginate", "--slurp", `${endpoint}per_page=100`],
             { env: { GH_HOST: scmHost } }
         );
         return GitHub.parseOrgRepos(output);
@@ -598,7 +599,7 @@ class GitHub {
         );
     }
 
-    // The repos in gh api's slurped pages of GET /orgs/{org}/repos.
+    // The repos in gh api's slurped pages of an org's or user's repos.
     static parseOrgRepos(output: string): OrgRepo[] {
         const parsed: unknown = JSON.parse(output);
         if (!isArray(parsed) || !parsed.every(isArray)) {
@@ -995,6 +996,25 @@ class GitHub {
 
     static webUrl(repo: GitHubRepo): string {
         return `https://${repo.host}/${repo.owner}/${repo.name}`;
+    }
+
+    // Where REST lists an account's repos, ready for more query parameters. Orgs and users have
+    // their own endpoints, and only the signed-in user's includes their private repos.
+    static async #repoListEndpoint(
+        name: string,
+        scmHost: string
+    ): Promise<string> {
+        const get = (path: string, field: string): Promise<string> =>
+            Exec.run("gh", ["api", path, "--jq", field], {
+                env: { GH_HOST: scmHost },
+            });
+        if ((await get(`users/${name}`, ".type")) === "Organization") {
+            return `orgs/${name}/repos?`;
+        }
+        const login = await get("user", ".login");
+        return login.toLowerCase() === name.toLowerCase()
+            ? "user/repos?affiliation=owner&"
+            : `users/${name}/repos?`;
     }
 }
 

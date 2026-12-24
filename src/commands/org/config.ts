@@ -24,7 +24,7 @@ const SETTINGS: Setting[] = [
 
 const SETTING_LABELS: Record<Setting, string> = {
     cloneProtocol: "Clone protocol",
-    name: "GitHub org",
+    name: "GitHub org or user",
     rootDir: "Root directory",
     scmHost: "GitHub host",
     skipArchived: "Skip archived repos",
@@ -176,7 +176,7 @@ ${OrgConfigSection.HELP}`;
                         message: SETTING_LABELS[setting],
                         validate: (input) =>
                             isEmpty((input ?? "").trim()) && setting === "name"
-                                ? "Enter the GitHub org to sync"
+                                ? "Enter the GitHub org or user to sync"
                                 : undefined,
                     })
                 );

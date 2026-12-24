@@ -21,7 +21,7 @@ type OrgConfig = {
 const SETTING_HELP: Record<keyof OrgConfig, string> = {
     cloneProtocol: "ssh or https",
     ignore: "Skip repos matching any of these globs",
-    name: "The GitHub org (required)",
+    name: "The GitHub org or user (required)",
     rootDir: "Repos live at <rootDir>/<repo>, with no org folder",
     scmHost: "The GitHub host",
     skipArchived: "Skip archived repos",
@@ -79,7 +79,7 @@ Ignore globs match the whole repo name, ignoring case: * matches any run of char
 
         const name = section.string("name");
         if (name == null || isEmpty(name)) {
-            throw section.error("name", "must be set to a GitHub org");
+            throw section.error("name", "must be set to a GitHub org or user");
         }
 
         const cloneProtocol =
