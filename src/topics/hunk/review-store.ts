@@ -37,6 +37,29 @@ type ReviewReport = {
     unplaced: UnplacedComment[];
 };
 
+// The pull request as it was when the review was opened.
+type ReviewedPullRequest = {
+    headSha: string;
+    isYours: boolean;
+    number: number;
+    repo: GitHubRepo;
+};
+
+type ViewedMark = {
+    hash: string;
+    hunks: string[];
+    isChanged?: boolean;
+    isPartial?: boolean;
+};
+
+type ViewedState = {
+    // The commit the pending marks were made on.
+    headSha: null | string;
+    marks: Record<string, ViewedMark>;
+    // Whether each file was marked or unmarked, for changes GitHub hasn't confirmed.
+    pending: Record<string, boolean>;
+};
+
 const DAY_MS = 24 * 60 * 60 * 1000;
 const UNUSED_DAYS = 30;
 
@@ -101,6 +124,13 @@ class ReviewStore {
         return text == null ? null : Number(text);
     }
 
+    pullRequest(): null | ReviewedPullRequest {
+        const text = readIfExists(
+            path.join(this.directory, "pull-request.json")
+        );
+        return text == null ? null : (JSON.parse(text) as ReviewedPullRequest);
+    }
+
     reports(): ReviewReport[] {
         return this.#readList("reports.json");
     }
@@ -111,6 +141,14 @@ class ReviewStore {
 
     savePid(pid: number): void {
         this.#write("pid", String(pid));
+    }
+
+    savePullRequest(pullRequest: ReviewedPullRequest): void {
+        this.#write("pull-request.json", JSON.stringify(pullRequest, null, 2));
+    }
+
+    saveViewed(viewed: ViewedState): void {
+        this.#write("viewed.json", JSON.stringify(viewed, null, 2));
     }
 
     stopReports(): void {
@@ -155,6 +193,13 @@ class ReviewStore {
         return ["notes.json", "reports.json"]
             .map((name) => modifiedAt(path.join(this.directory, name)))
             .join("-");
+    }
+
+    viewed(): ViewedState {
+        const text = readIfExists(path.join(this.directory, "viewed.json"));
+        return text == null
+            ? { headSha: null, marks: {}, pending: {} }
+            : (JSON.parse(text) as ViewedState);
     }
 
     #readList<T>(name: string): T[] {
@@ -206,5 +251,12 @@ function missing<T>(error: unknown, fallback: T): T {
     throw error;
 }
 
-export type { FileCluster, ReviewReport, UnplacedComment };
+export type {
+    FileCluster,
+    ReviewedPullRequest,
+    ReviewReport,
+    UnplacedComment,
+    ViewedMark,
+    ViewedState,
+};
 export { ReviewStore };

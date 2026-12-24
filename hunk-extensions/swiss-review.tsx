@@ -8,6 +8,8 @@ import type {
 import { Notes } from "../dist/topics/hunk/notes.js";
 import { ReviewStore } from "../dist/topics/hunk/review-store.js";
 import { HunkSession } from "../dist/topics/hunk/session.js";
+import { registerSubmitReview } from "./submit-review.tsx";
+import { registerViewedFiles } from "./viewed-files.tsx";
 
 type RowTone = "accent" | "badgeRemoved" | "muted" | "text";
 
@@ -68,6 +70,8 @@ export default function swissReview(hunk: HunkExtensionAPI) {
 
     hunk.configureSession({ viewPreferences: "transient" });
     store.savePid(process.pid);
+    registerViewedFiles(hunk, store);
+    registerSubmitReview(hunk, store);
 
     hunk.on("note_created", ({ note }) => {
         typedPaths.set(note.id, note.filePath);

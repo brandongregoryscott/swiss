@@ -341,3 +341,33 @@ describe("GitHub.isRateLimited", () => {
         }
     });
 });
+
+describe("GitHub.parseViewedFiles", () => {
+    it("joins every page of files", () => {
+        const output = JSON.stringify(
+            [
+                { path: "a.ts", viewerViewedState: "VIEWED" },
+                { path: "b.ts", viewerViewedState: "DISMISSED" },
+            ].map((file) => ({
+                data: {
+                    repository: {
+                        pullRequest: {
+                            files: { nodes: [file] },
+                            headRefOid: "abc",
+                            id: "PR_1",
+                        },
+                    },
+                },
+            }))
+        );
+
+        expect(GitHub.parseViewedFiles(output)).toEqual({
+            headSha: "abc",
+            id: "PR_1",
+            states: new Map([
+                ["a.ts", "VIEWED"],
+                ["b.ts", "DISMISSED"],
+            ]),
+        });
+    });
+});

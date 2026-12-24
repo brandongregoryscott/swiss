@@ -15,6 +15,8 @@ type Note = {
     line: number;
     parentKey: null | string;
     path: null | string;
+    // When it was posted to GitHub. Notes saved before posting existed don't have it.
+    postedAt?: string;
     sessionNoteId: null | string;
     side: "new" | "old";
     source: NoteSource;

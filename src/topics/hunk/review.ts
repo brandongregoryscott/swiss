@@ -7,7 +7,7 @@ import type {
 } from "../../shared/git/github.js";
 import type { Note } from "./notes.js";
 import type { FilePatch } from "./patch.js";
-import type { ReviewReport } from "./review-store.js";
+import type { ReviewedPullRequest, ReviewReport } from "./review-store.js";
 import type { ReviewResult } from "./reviewer-run.js";
 import type { Reviewer } from "./reviewers.js";
 import { isExternalFailure, UserError } from "../../shared/errors.js";
@@ -22,6 +22,7 @@ import { ReviewStore } from "./review-store.js";
 import { ReviewerRun } from "./reviewer-run.js";
 import { Reviewers } from "./reviewers.js";
 import { HunkSession } from "./session.js";
+import { ViewedSync } from "./viewed-sync.js";
 
 type ReviewOptions = {
     cacheDir: string;
@@ -63,7 +64,14 @@ class Review {
     }
 
     async open(): Promise<string[]> {
-        const { pullRequest, repo, reviewers, store } = this.#options;
+        const { pullRequest, repo, reviewers, store, viewer } = this.#options;
+        const reviewed = {
+            headSha: pullRequest.headSha,
+            isYours: pullRequest.author === viewer,
+            number: pullRequest.number,
+            repo,
+        };
+        store.savePullRequest(reviewed);
         store.updateNotes(Notes.detach);
         store.clearPid();
         store.stopReports();
@@ -106,6 +114,7 @@ class Review {
             for (const signal of STOP_SIGNALS) {
                 process.off(signal, stop);
             }
+            await this.#flushViewed(reviewed);
         }
         return this.#problems;
     }
@@ -184,6 +193,19 @@ class Review {
                 isStopped
                     ? `${reviewer.name} was still running, so it was stopped`
                     : `${reviewer.name} failed: ${reason}`
+            );
+        }
+    }
+
+    async #flushViewed(pullRequest: ReviewedPullRequest): Promise<void> {
+        try {
+            await ViewedSync.flush(this.#options.store, pullRequest);
+        } catch (error) {
+            if (!isExternalFailure(error)) {
+                throw error;
+            }
+            this.#problems.push(
+                `Some viewed files didn't sync with GitHub, so they'll sync next time you open this: ${error.message}`
             );
         }
     }

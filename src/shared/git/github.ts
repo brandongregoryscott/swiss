@@ -133,6 +133,51 @@ type GhReviewComment = {
     user: GhRestUser | null;
 };
 
+// DISMISSED is a file that changed since you viewed it.
+type FileViewedState = "DISMISSED" | "UNVIEWED" | "VIEWED";
+
+type ViewedFiles = {
+    headSha: string;
+    id: string;
+    states: Map<string, FileViewedState>;
+};
+
+type FileViewedChange = {
+    isViewed: boolean;
+    path: string;
+};
+
+type GhViewedFilesPage = {
+    data: {
+        repository: {
+            pullRequest: {
+                files: {
+                    nodes: Array<{
+                        path: string;
+                        viewerViewedState: FileViewedState;
+                    }>;
+                } | null;
+                headRefOid: string;
+                id: string;
+            };
+        };
+    };
+};
+
+type PullRequestReviewEvent = "APPROVE" | "COMMENT" | "REQUEST_CHANGES";
+
+type PullRequestReview = {
+    body: string;
+    comments: Array<{
+        body: string;
+        line: number;
+        path: string;
+        side: "new" | "old";
+    }>;
+    commitSha: string;
+    event: PullRequestReviewEvent;
+};
+
 type LabelChanges = {
     add: string[];
     remove: string[];
@@ -216,6 +261,22 @@ type GhCommitLookup = {
 
 // Commits looked up per GraphQL request, well under GitHub's node limit.
 const COMMIT_LOOKUP_BATCH = 100;
+
+// Files marked or unmarked as viewed per GraphQL request.
+const VIEWED_BATCH = 50;
+
+const VIEWED_FILES_QUERY = `query($owner: String!, $name: String!, $number: Int!, $endCursor: String) {
+    repository(owner: $owner, name: $name) {
+        pullRequest(number: $number) {
+            files(first: 100, after: $endCursor) {
+                nodes { path viewerViewedState }
+                pageInfo { endCursor hasNextPage }
+            }
+            headRefOid
+            id
+        }
+    }
+}`;
 
 const GHOST: GitHubUser = { isBot: false, login: "ghost" };
 
@@ -352,7 +413,49 @@ class GitHub {
         );
     }
 
-    // The pull request from branch in repo itself, not a fork, or null when there's none.
+    static async createReview(
+        repo: GitHubRepo,
+        number: number,
+        review: PullRequestReview
+    ): Promise<void> {
+        const { body, comments, commitSha, event } = review;
+        try {
+            await Exec.run(
+                "gh",
+                [
+                    "api",
+                    "--method",
+                    "POST",
+                    `repos/${repo.owner}/${repo.name}/pulls/${number}/reviews`,
+                    "--input",
+                    "-",
+                ],
+                {
+                    env: { GH_HOST: repo.host },
+                    input: JSON.stringify({
+                        body,
+                        comments: comments.map((comment) => ({
+                            ...comment,
+                            side: comment.side === "new" ? "RIGHT" : "LEFT",
+                        })),
+                        commit_id: commitSha,
+                        event,
+                    }),
+                }
+            );
+        } catch (error) {
+            if (
+                error instanceof CommandError &&
+                error.message.includes("HTTP 422")
+            ) {
+                throw new CommandError(
+                    `GitHub refused the review. If you've started one on the pull request's page, submit or discard it first (${error.message})`
+                );
+            }
+            throw error;
+        }
+    }
+
     static async editPullRequestBody(
         repo: GitHubRepo,
         number: number,
@@ -393,6 +496,7 @@ class GitHub {
         );
     }
 
+    // The pull request from branch in repo itself, not a fork, or null when there's none.
     static async findPullRequest(
         repo: GitHubRepo,
         branch: string
@@ -612,6 +716,25 @@ class GitHub {
             });
     }
 
+    static parseViewedFiles(output: string): ViewedFiles {
+        const pages = (JSON.parse(output) as GhViewedFilesPage[]).map(
+            ({ data }) => data.repository.pullRequest
+        );
+        const { headRefOid, id } = last(pages)!;
+        return {
+            headSha: headRefOid,
+            id,
+            states: new Map(
+                pages
+                    .flatMap(({ files }) => files?.nodes ?? [])
+                    .map(({ path, viewerViewedState }) => [
+                        path,
+                        viewerViewedState,
+                    ])
+            ),
+        };
+    }
+
     static async pullRequest(
         repo: GitHubRepo,
         number: number
@@ -695,6 +818,22 @@ class GitHub {
         return GitHub.parsePullRequestDetails(details, reviewComments);
     }
 
+    static async pullRequestHead(
+        repo: GitHubRepo,
+        number: number
+    ): Promise<string> {
+        return Exec.run(
+            "gh",
+            [
+                "api",
+                `repos/${repo.owner}/${repo.name}/pulls/${number}`,
+                "--jq",
+                ".head.sha",
+            ],
+            { env: { GH_HOST: repo.host } }
+        );
+    }
+
     static async rateLimit(
         scmHost: string,
         resource: RateLimitResource = "core"
@@ -770,6 +909,37 @@ class GitHub {
         return GitHub.parsePullRequestSearch(output);
     }
 
+    // Marks or unmarks files as viewed by you, on the pull request with this GraphQL ID.
+    static async setFilesViewed(
+        repo: GitHubRepo,
+        pullRequestId: string,
+        changes: FileViewedChange[]
+    ): Promise<void> {
+        for (const batch of chunk(changes, VIEWED_BATCH)) {
+            const variables = batch.map((_, index) => `$p${index}: String!`);
+            const mutations = batch.map(
+                ({ isViewed }, index) =>
+                    `m${index}: ${isViewed ? "markFileAsViewed" : "unmarkFileAsViewed"}(input: { pullRequestId: $id, path: $p${index} }) { clientMutationId }`
+            );
+            await Exec.run(
+                "gh",
+                [
+                    "api",
+                    "graphql",
+                    "-f",
+                    `query=mutation($id: ID!, ${variables.join(", ")}) { ${mutations.join("\n")} }`,
+                    "-f",
+                    `id=${pullRequestId}`,
+                    ...batch.flatMap(({ path }, index) => [
+                        "-f",
+                        `p${index}=${path}`,
+                    ]),
+                ],
+                { env: { GH_HOST: repo.host } }
+            );
+        }
+    }
+
     static async tagCommit(repo: GitHubRepo, tag: string): Promise<string> {
         const ref = encodeURIComponent(`refs/tags/${tag}`);
         return Exec.run(
@@ -786,6 +956,31 @@ class GitHub {
 
     static async token(scmHost: string): Promise<string> {
         return Exec.run("gh", ["auth", "token", "--hostname", scmHost]);
+    }
+
+    static async viewedFiles(
+        repo: GitHubRepo,
+        number: number
+    ): Promise<ViewedFiles> {
+        const output = await Exec.run(
+            "gh",
+            [
+                "api",
+                "graphql",
+                "--paginate",
+                "--slurp",
+                "-f",
+                `query=${VIEWED_FILES_QUERY}`,
+                "-f",
+                `owner=${repo.owner}`,
+                "-f",
+                `name=${repo.name}`,
+                "-F",
+                `number=${number}`,
+            ],
+            { env: { GH_HOST: repo.host } }
+        );
+        return GitHub.parseViewedFiles(output);
     }
 
     static async viewer(scmHost: string): Promise<string> {
@@ -829,6 +1024,7 @@ export type {
     CommitSummary,
     CompareOptions,
     Comparison,
+    FileViewedState,
     GitHubRepo,
     GitHubUser,
     NumberedPullRequest,
@@ -837,6 +1033,8 @@ export type {
     PullRequestComment,
     PullRequestDetails,
     PullRequestOptions,
+    PullRequestReview,
+    PullRequestReviewEvent,
     PullRequestSummary,
     RateLimit,
     ReviewEvent,

@@ -37,7 +37,9 @@ class Hunk extends SwissCommand {
 
 Hunk opens right away, and each reviewer's comments appear as it finishes. Quitting stops any still running. Your notes and theirs are saved as they're added, so running this again picks the review back up. After new commits, notes move with their code: a reviewer's note is dropped when its code is gone, and yours is listed in the side pane instead.
 
-Reviewers are prompts in ~/reviewer-agents, listed by \`<%= config.bin %> hunk reviewers\`. They run in Claude Code, reading a temporary checkout of the pull request that's removed when you quit. Nothing is posted to GitHub, except that a reviewer set up to can edit the description and labels of a pull request you opened.
+Reviewers are prompts in ~/reviewer-agents, listed by \`<%= config.bin %> hunk reviewers\`. They run in Claude Code, reading a temporary checkout of the pull request that's removed when you quit. A reviewer set up to can edit the description and labels of a pull request you opened.
+
+Press x to mark a file as viewed, or h for one hunk. Viewed files stay in sync with GitHub, and a file that changes after you viewed it is listed first when you come back. Press S to submit a review: you pick which notes to post, with reviewers' notes left out until you add them. Notes are only posted when you do that.
 
 A review unused for 30 days is deleted, unless it has notes you wrote.`;
 
