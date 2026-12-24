@@ -7,6 +7,7 @@ import type { Note } from "./notes.js";
 import type { ReviewedPullRequest, ReviewStore } from "./review-store.js";
 import { UserError } from "../../shared/errors.js";
 import { GitHub } from "../../shared/git/github.js";
+import { Notes } from "./notes.js";
 import { Patch } from "./patch.js";
 
 type SubmissionOptions = {
@@ -22,15 +23,13 @@ class Submission {
     // Notes that can be posted, yours first.
     static candidates(notes: Note[]): Note[] {
         const postable = notes.filter(
-            ({ path, postedAt, status }) =>
-                status === "placed" && path != null && postedAt == null
+            ({ author, path, postedAt, status }) =>
+                status === "placed" &&
+                path != null &&
+                postedAt == null &&
+                author !== Notes.FIXER
         );
-        return partition(postable, Submission.isYours).flat();
-    }
-
-    // A reply is left out until you pick it, since it answers a reviewer only you can see.
-    static isYours(note: Note): boolean {
-        return note.source === "user" && note.parentKey == null;
+        return partition(postable, Notes.isYours).flat();
     }
 
     static async post(options: SubmissionOptions): Promise<void> {

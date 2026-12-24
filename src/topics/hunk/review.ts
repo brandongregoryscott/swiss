@@ -64,12 +64,17 @@ class Review {
     }
 
     async open(): Promise<string[]> {
-        const { pullRequest, repo, reviewers, store, viewer } = this.#options;
+        const { clones, pullRequest, repo, reviewers, store, viewer } =
+            this.#options;
         const reviewed = {
+            branch: pullRequest.headRefName,
+            clones,
             headSha: pullRequest.headSha,
+            isFork: pullRequest.isFork,
             isYours: pullRequest.author === viewer,
             number: pullRequest.number,
             repo,
+            title: pullRequest.title,
         };
         store.savePullRequest(reviewed);
         store.updateNotes(Notes.detach);

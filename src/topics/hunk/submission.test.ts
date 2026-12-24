@@ -11,10 +11,14 @@ import { Submission } from "./submission.js";
 
 const REPO = { host: "github.com", name: "app", owner: "acme" };
 const PULL_REQUEST = {
+    branch: "widget",
+    clones: [],
     headSha: "abc",
+    isFork: false,
     isYours: false,
     number: 7,
     repo: REPO,
+    title: "Add widgets",
 };
 
 let dataDir: string;

@@ -89,6 +89,8 @@ type PullRequestDetails = {
     headRefName: string;
     headSha: string;
     isDraft: boolean;
+    // Its branch is in another repo.
+    isFork: boolean;
     labels: string[];
     number: number;
     state: "CLOSED" | "MERGED" | "OPEN";
@@ -111,6 +113,7 @@ type GhPullRequestDetails = {
     comments: Array<{ author: { login: string } | null; body: string }>;
     headRefName: string;
     headRefOid: string;
+    isCrossRepository: boolean;
     isDraft: boolean;
     labels: Array<{ name: string }>;
     number: number;
@@ -651,6 +654,7 @@ class GitHub {
             headRefName: details.headRefName,
             headSha: details.headRefOid,
             isDraft: details.isDraft,
+            isFork: details.isCrossRepository,
             labels: details.labels.map(({ name }) => name),
             number: details.number,
             state: details.state,
@@ -800,7 +804,7 @@ class GitHub {
                     "--repo",
                     `${repo.owner}/${repo.name}`,
                     "--json",
-                    "author,baseRefName,body,comments,headRefName,headRefOid,isDraft,labels,number,reviews,state,statusCheckRollup,title,url",
+                    "author,baseRefName,body,comments,headRefName,headRefOid,isCrossRepository,isDraft,labels,number,reviews,state,statusCheckRollup,title,url",
                 ],
                 { env }
             ),

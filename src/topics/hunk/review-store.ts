@@ -39,10 +39,16 @@ type ReviewReport = {
 
 // The pull request as it was when the review was opened.
 type ReviewedPullRequest = {
+    branch: string;
+    // Directories that may be clones of the repo.
+    clones: string[];
     headSha: string;
+    // Its branch is in another repo.
+    isFork: boolean;
     isYours: boolean;
     number: number;
     repo: GitHubRepo;
+    title: string;
 };
 
 type ViewedMark = {
@@ -98,6 +104,11 @@ class ReviewStore {
                 rmSync(store.directory, { force: true, recursive: true });
             }
         }
+    }
+
+    // Beside the reviews rather than in one, so it outlives a review that's deleted.
+    get worktreesDirectory(): string {
+        return path.resolve(this.directory, "../../hunk-worktrees");
     }
 
     clearPid(): void {

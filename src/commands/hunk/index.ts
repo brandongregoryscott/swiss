@@ -41,6 +41,8 @@ Reviewers are prompts in ~/reviewer-agents, listed by \`<%= config.bin %> hunk r
 
 Press x to mark a file as viewed, or h for one hunk. Viewed files stay in sync with GitHub, and a file that changes after you viewed it is listed first when you come back. Press S to submit a review: you pick which notes to post, with reviewers' notes left out until you add them. Notes are only posted when you do that.
 
+Press F to send notes to a new Claude Code session that fixes them. It opens in another terminal window, on the pull request's branch: in your checkout if one has it, or a new worktree in ~/.local/share/swiss/hunk-worktrees. It replies to each note while the review is open, and leaves its changes uncommitted.
+
 A review unused for 30 days is deleted, unless it has notes you wrote.`;
 
     static override examples = [

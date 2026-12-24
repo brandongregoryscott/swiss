@@ -37,10 +37,10 @@ type SessionNotes = {
 };
 
 class HunkSession {
-    readonly #id: string;
+    readonly id: string;
 
     constructor(id: string) {
-        this.#id = id;
+        this.id = id;
     }
 
     static async find(pid: number): Promise<HunkSession | null> {
@@ -84,7 +84,7 @@ class HunkSession {
             await Exec.run("hunk", [
                 "session",
                 "review",
-                this.#id,
+                this.id,
                 "--include-patch",
                 "--json",
             ])
@@ -98,7 +98,7 @@ class HunkSession {
                 "session",
                 "comment",
                 "list",
-                this.#id,
+                this.id,
                 "--type",
                 "all",
                 "--json",
@@ -108,7 +108,7 @@ class HunkSession {
     }
 
     async remove(noteId: string): Promise<void> {
-        await Exec.run("hunk", ["session", "comment", "rm", this.#id, noteId]);
+        await Exec.run("hunk", ["session", "comment", "rm", this.id, noteId]);
     }
 
     async #apply(comments: SessionComment[]): Promise<string[]> {
@@ -117,7 +117,7 @@ class HunkSession {
         }
         const output = await Exec.run(
             "hunk",
-            ["session", "comment", "apply", this.#id, "--stdin", "--json"],
+            ["session", "comment", "apply", this.id, "--stdin", "--json"],
             {
                 input: JSON.stringify({
                     comments: comments.map(

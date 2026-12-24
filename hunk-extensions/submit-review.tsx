@@ -3,10 +3,11 @@ import type {
     HunkExtensionAPI,
 } from "hunkdiff/extension";
 import type { PullRequestReviewEvent } from "../dist/shared/git/github.js";
-import type { Note } from "../dist/topics/hunk/notes.js";
 import type { ReviewStore } from "../dist/topics/hunk/review-store.js";
 import { isExternalFailure } from "../dist/shared/errors.js";
+import { Notes } from "../dist/topics/hunk/notes.js";
 import { Submission } from "../dist/topics/hunk/submission.js";
+import { countNotes, pickNotes } from "./pick-notes.tsx";
 
 // In the order GitHub lists them.
 const EVENTS: Record<string, PullRequestReviewEvent> = {
@@ -49,10 +50,12 @@ async function submit(context: ExtensionCommandContext, store: ReviewStore) {
         return;
     }
     const { dialogs, notify } = context;
-    const notes = await pickNotes(
-        context,
-        Submission.candidates(store.notes())
-    );
+    const candidates = Submission.candidates(store.notes());
+    const notes = await pickNotes(context, {
+        candidates,
+        picked: candidates.filter(Notes.isYours),
+        title: "Which notes should be posted?",
+    });
     if (notes == null) {
         return;
     }
@@ -84,7 +87,7 @@ async function submit(context: ExtensionCommandContext, store: ReviewStore) {
     }
     const { number, repo } = pullRequest;
     const isConfirmed = await dialogs.confirm({
-        body: `${verdict} on ${repo.owner}/${repo.name}#${number} with ${countOf(notes)}.`,
+        body: `${verdict} on ${repo.owner}/${repo.name}#${number} with ${countNotes(notes)}.`,
         confirmLabel: "Submit",
         title: "Submit review to GitHub?",
     });
@@ -93,48 +96,5 @@ async function submit(context: ExtensionCommandContext, store: ReviewStore) {
     }
     notify("Submitting review...");
     await Submission.post({ body, event, notes, pullRequest, store });
-    notify(`Submitted review with ${countOf(notes)}`);
-}
-
-// Hunk's dialogs only take one choice, so this asks again after each note is picked or dropped.
-async function pickNotes(
-    context: ExtensionCommandContext,
-    candidates: Note[]
-): Promise<Note[] | null> {
-    if (candidates.length === 0) {
-        return [];
-    }
-    let picked = candidates.filter(Submission.isYours);
-    while (true) {
-        const done = `Continue with ${countOf(picked)}`;
-        const labels = candidates.map(
-            (note, index) =>
-                `${picked.includes(note) ? "[x]" : "[ ]"} ${index + 1}. ${labelOf(note)}`
-        );
-        const choice = await context.dialogs.select({
-            options: [done, ...labels],
-            title: "Which notes should be posted?",
-        });
-        if (choice == null) {
-            return null;
-        }
-        if (choice === done) {
-            return picked;
-        }
-        const note = candidates[labels.indexOf(choice)]!;
-        picked = candidates.filter(
-            (candidate) => picked.includes(candidate) !== (candidate === note)
-        );
-    }
-}
-
-function labelOf({ author, line, path, source, summary }: Note): string {
-    const name = path!.slice(path!.lastIndexOf("/") + 1);
-    return `${source === "user" ? "you" : author} ${name}:${line} ${summary.replace(/\s+/g, " ")}`;
-}
-
-function countOf(notes: Note[]): string {
-    return notes.length === 0
-        ? "no comments"
-        : `${notes.length} ${notes.length === 1 ? "comment" : "comments"}`;
+    notify(`Submitted review with ${countNotes(notes)}`);
 }

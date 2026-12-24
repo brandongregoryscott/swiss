@@ -78,6 +78,10 @@ _Avoid_: stale note, orphan
 What one reviewer had to say besides its notes: its summary, how it grouped the files, and comments on files the diff doesn't show. The side pane shows it.
 _Avoid_: result, findings
 
+**Fix agent**:
+A Claude Code session that fixes the notes you send it, in a checkout of the pull request's branch. It replies to the notes, and leaves its changes uncommitted for you. You can talk to it, and it carries on after the review closes.
+_Avoid_: reviewer, which only reads
+
 **Viewed**:
 A file or hunk you've marked as read. A viewed file is ticked on GitHub too; a viewed hunk is only saved here. A file that changes afterwards isn't viewed any more, and is listed as changed since you viewed it.
 _Avoid_: reviewed, which is what a reviewer does

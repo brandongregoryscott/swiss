@@ -12,6 +12,7 @@ const PULL_REQUEST: PullRequestDetails = {
     headRefName: "widget",
     headSha: "abc123",
     isDraft: false,
+    isFork: false,
     labels: ["feature"],
     number: 7,
     state: "OPEN",

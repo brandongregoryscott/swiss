@@ -8,6 +8,7 @@ import type {
 import { Notes } from "../dist/topics/hunk/notes.js";
 import { ReviewStore } from "../dist/topics/hunk/review-store.js";
 import { HunkSession } from "../dist/topics/hunk/session.js";
+import { registerFixNotes } from "./fix-notes.tsx";
 import { registerSubmitReview } from "./submit-review.tsx";
 import { registerViewedFiles } from "./viewed-files.tsx";
 
@@ -72,6 +73,7 @@ export default function swissReview(hunk: HunkExtensionAPI) {
     store.savePid(process.pid);
     registerViewedFiles(hunk, store);
     registerSubmitReview(hunk, store);
+    registerFixNotes(hunk, store);
 
     hunk.on("note_created", ({ note }) => {
         typedPaths.set(note.id, note.filePath);

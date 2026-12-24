@@ -25,10 +25,11 @@ type RenderedFile = {
     text: string;
 };
 
-const MARKS = { added: "+", context: " ", removed: "-" };
 const HUNK_HEADER = /^@@ -(\d+)(?:,(\d+))? \+(\d+)(?:,(\d+))? @@/;
 
 class Patch {
+    static readonly MARKS = { added: "+", context: " ", removed: "-" };
+
     static firstChange(patch: string): null | Position {
         const change = Patch.lines(patch).find(
             ({ kind }) => kind !== "context"
@@ -143,7 +144,7 @@ function numbered(patch: string): string {
             output.push("...");
         }
         output.push(
-            `${column(line.old)} ${column(line.new)} ${MARKS[line.kind]} ${line.text}`
+            `${column(line.old)} ${column(line.new)} ${Patch.MARKS[line.kind]} ${line.text}`
         );
         previous = line;
     }

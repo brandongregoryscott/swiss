@@ -17,6 +17,8 @@ type Note = {
     path: null | string;
     // When it was posted to GitHub. Notes saved before posting existed don't have it.
     postedAt?: string;
+    // When it was last sent to Claude Code to fix.
+    sentAt?: string;
     sessionNoteId: null | string;
     side: "new" | "old";
     source: NoteSource;
@@ -50,6 +52,9 @@ type ScoredPosition = {
 const CONTEXT_LINES = 3;
 
 class Notes {
+    // Who replies to notes sent to be fixed.
+    static readonly FIXER = "fix agent";
+
     static apply(notes: Note[], change: NoteChange): Note[] {
         const { kind, note, path } = change;
         const known = findIndex(notes, { sessionNoteId: note.id });
@@ -150,6 +155,12 @@ class Notes {
 
     static hasReplies(notes: Note[], note: Note): boolean {
         return !isEmpty(Notes.replies(notes, note));
+    }
+
+    // Notes picked for you when sending or posting them. A reply isn't, since it answers a reviewer
+    // only you can see.
+    static isYours(note: Note): boolean {
+        return note.source === "user" && note.parentKey == null;
     }
 
     static locate(notes: Note[], sessionNoteId: string, path: string): Note[] {

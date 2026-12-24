@@ -30,7 +30,7 @@ class Checkout {
         const checkout = new Checkout(
             path.join(root, `${repo.name}-${process.pid}`)
         );
-        const clone = await findClone(options);
+        const clone = await Checkout.findClone(options.clones, repo);
         const run = (command: string, args: string[]) =>
             Exec.run(command, args, {
                 env: { ...CHECKOUT_ENV, GH_HOST: repo.host },
@@ -100,6 +100,25 @@ class Checkout {
         return checkout;
     }
 
+    // The first of these directories that's a clone of repo.
+    static async findClone(
+        clones: string[],
+        repo: GitHubRepo
+    ): Promise<null | string> {
+        for (const clone of clones) {
+            const isClone = await Git.checkClone(clone, repo.owner, repo.name)
+                .then((reason) => reason == null)
+                .catch(nullIfFailed);
+            if (isClone === true) {
+                const origin = await Git.originRepo(clone);
+                if (origin?.host === repo.host) {
+                    return clone;
+                }
+            }
+        }
+        return null;
+    }
+
     static async sweep(cacheDir: string): Promise<void> {
         const root = checkoutsDirectory(cacheDir);
         const names = (await readdir(root).catch(nullIfMissing)) ?? [];
@@ -135,22 +154,6 @@ class Checkout {
 
 function checkoutsDirectory(cacheDir: string): string {
     return path.join(cacheDir, "hunk-checkouts");
-}
-
-async function findClone(options: CheckoutOptions): Promise<null | string> {
-    const { clones, repo } = options;
-    for (const clone of clones) {
-        const isClone = await Git.checkClone(clone, repo.owner, repo.name)
-            .then((reason) => reason == null)
-            .catch(nullIfFailed);
-        if (isClone === true) {
-            const origin = await Git.originRepo(clone);
-            if (origin?.host === repo.host) {
-                return clone;
-            }
-        }
-    }
-    return null;
 }
 
 function isRunning(pid: number): boolean {
