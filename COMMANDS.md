@@ -1735,9 +1735,14 @@ DESCRIPTION
   after you viewed it is listed first when you come back. Press S to submit a review: you pick which notes to post, with
   reviewers' notes left out until you add them. Notes are only posted when you do that.
 
-  Press F to send notes to a new Claude Code session that fixes them. It opens in another terminal window, on the pull
-  request's branch: in your checkout if one has it, or a new worktree in ~/.local/share/swiss/hunk-worktrees. It replies
-  to each note while the review is open, and leaves its changes uncommitted.
+  Press C to resolve a note and its replies, or W to resolve them as won't fix. Either key reopens them. They collapse
+  to one short note, and the side pane keeps the full text. Reviewers are told, and resolved notes aren't offered for
+  posting or fixing. This only happens here, not on GitHub.
+
+  Press F to send notes to a new Claude Code session that fixes them. They're all ticked to start with, except ones
+  you've already sent: space ticks or unticks one, and enter sends them. It opens in another terminal window, on the
+  pull request's branch: in your checkout if one has it, or a new worktree in ~/.local/share/swiss/hunk-worktrees. It
+  replies to each note while the review is open, and leaves its changes uncommitted.
 
   A review unused for 30 days is deleted, unless it has notes you wrote.
 

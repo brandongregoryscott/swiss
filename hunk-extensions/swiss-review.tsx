@@ -9,6 +9,8 @@ import { Notes } from "../dist/topics/hunk/notes.js";
 import { ReviewStore } from "../dist/topics/hunk/review-store.js";
 import { HunkSession } from "../dist/topics/hunk/session.js";
 import { registerFixNotes } from "./fix-notes.tsx";
+import { registerPickNotes } from "./pick-notes.tsx";
+import { registerResolveThread } from "./resolve-thread.tsx";
 import { registerSubmitReview } from "./submit-review.tsx";
 import { registerViewedFiles } from "./viewed-files.tsx";
 
@@ -72,8 +74,10 @@ export default function swissReview(hunk: HunkExtensionAPI) {
     hunk.configureSession({ viewPreferences: "transient" });
     store.savePid(process.pid);
     registerViewedFiles(hunk, store);
-    registerSubmitReview(hunk, store);
-    registerFixNotes(hunk, store);
+    const pickNotes = registerPickNotes(hunk);
+    registerSubmitReview(hunk, store, pickNotes);
+    registerFixNotes(hunk, store, pickNotes);
+    registerResolveThread(hunk, store);
 
     hunk.on("note_created", ({ note }) => {
         typedPaths.set(note.id, note.filePath);
@@ -110,8 +114,12 @@ export default function swissReview(hunk: HunkExtensionAPI) {
     hunk.registerCommand(
         { id: "clear-lost-notes", title: "Clear notes whose code is gone" },
         (context) => {
-            const lost = store.notes().filter(isLost);
-            store.updateNotes((notes) => notes.filter((note) => !isLost(note)));
+            const lost = lostNotes(store.notes());
+            store.updateNotes((notes) =>
+                notes.filter(
+                    (note) => !lost.some(({ key }) => key === note.key)
+                )
+            );
             context.notify(
                 lost.length === 0
                     ? "No notes to clear"
@@ -129,7 +137,7 @@ function ReviewPane({
     theme,
 }: ExtensionPaneProps & { store: ReviewStore }) {
     useVersion(store);
-    const rows = rowsOf(store.reports(), store.notes().filter(isLost));
+    const rows = rowsOf(store.reports(), store.notes());
 
     return (
         <scrollbox scrollY={true} width="100%" height="100%">
@@ -166,8 +174,10 @@ function useVersion(store: ReviewStore) {
     return version;
 }
 
-function rowsOf(reports: ReviewReport[], lost: Note[]): Row[] {
-    if (reports.length === 0 && lost.length === 0) {
+function rowsOf(reports: ReviewReport[], notes: Note[]): Row[] {
+    const lost = lostNotes(notes);
+    const resolved = notes.filter((note) => note.resolved != null);
+    if (reports.length === 0 && lost.length === 0 && resolved.length === 0) {
         return [{ indent: 1, text: "No reviewers have run.", tone: "muted" }];
     }
     return [
@@ -179,6 +189,12 @@ function rowsOf(reports: ReviewReport[], lost: Note[]): Row[] {
                   blank(),
               ]),
         ...reports.flatMap(reportRows),
+        ...(resolved.length === 0
+            ? []
+            : [
+                  heading(`Resolved (${resolved.length})`),
+                  ...resolved.flatMap((note) => resolvedRows(note, notes)),
+              ]),
     ];
 }
 
@@ -209,6 +225,24 @@ function reportRows(report: ReviewReport): Row[] {
                   },
                   ...unplaced.flatMap(unplacedRows),
               ]),
+        blank(),
+    ];
+}
+
+function resolvedRows(note: Note, notes: Note[]): Row[] {
+    const { key, line, path, resolved } = note;
+    return [
+        fileRow(
+            `✓ ${Notes.OUTCOMES[resolved!.outcome]} · ${path ?? "?"}:${line}`,
+            path ?? undefined
+        ),
+        ...Notes.thread(notes, key).flatMap(
+            ({ author, details, source, summary }) =>
+                textRows(
+                    `${source === "user" ? "you" : author}: ${summary}`,
+                    details
+                )
+        ),
         blank(),
     ];
 }
@@ -245,8 +279,9 @@ function blank(): Row {
     return { indent: 0, text: " ", tone: "text" };
 }
 
-function isLost({ status }: Note): boolean {
-    return status === "lost";
+// A resolved thread whose code is gone is listed with the resolved ones instead.
+function lostNotes(notes: Note[]): Note[] {
+    return Notes.open(notes).filter(({ status }) => status === "lost");
 }
 
 function isUnlocated({ path, sessionNoteId }: Note): boolean {

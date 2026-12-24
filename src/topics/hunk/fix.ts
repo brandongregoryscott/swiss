@@ -42,13 +42,31 @@ const TERMINAL_APPS: Record<string, string> = {
 
 // Sending notes to a new Claude Code session that fixes them.
 class Fix {
-    // Notes that can be sent, yours first. Ones posted to GitHub still need fixing.
+    // Notes that can be sent, yours first. Ones posted to GitHub still need fixing. A reply goes with
+    // the note it answers, so it's only here itself when that note can't be sent.
     static candidates(notes: Note[]): Note[] {
-        const fixable = notes.filter(
+        const fixable = Notes.open(notes).filter(
             ({ author, path: file, status }) =>
                 status === "placed" && file != null && author !== Notes.FIXER
         );
-        return partition(fixable, Notes.isYours).flat();
+        const keys = new Set(fixable.map(({ key }) => key));
+        const sendable = fixable.filter(
+            (note) =>
+                note.parentKey == null || !keys.has(Notes.root(notes, note).key)
+        );
+        return partition(sendable, Notes.isYours).flat();
+    }
+
+    // Whether it has been sent, with nothing from you in its thread since.
+    static isSent(notes: Note[], note: Note): boolean {
+        const { sentAt } = note;
+        return (
+            sentAt != null &&
+            !Notes.replies(notes, note).some(
+                ({ createdAt, source }) =>
+                    source === "user" && createdAt > sentAt
+            )
+        );
     }
 
     static prompt(options: Omit<FixOptions, "clone">): string {
@@ -72,7 +90,7 @@ class Fix {
                 .join("\n"),
             sessionId == null || !notes.some(hasSessionNote)
                 ? null
-                : `After each comment with a reply ID, tell me what you did in the review I have open, by running:\n\nhunk session comment add ${sessionId} --reply-to <reply ID> --author "${Notes.FIXER}" --summary "<one sentence>"\n\nIf that fails, I've closed the review, so don't try again.`,
+                : `After each comment with a reply ID, tell me what you did in the review I have open, by running:\n\nhunk session comment add ${sessionId} --reply-to <reply ID> --author "${Notes.FIXER}" --summary "<one sentence>"\n\nIf one fails, I've resolved that comment or closed the review, so don't try it again.`,
             ...notes.map((note, index) =>
                 section(note, index + 1, {
                     patch: files.find(({ path: file }) => file === note.path)

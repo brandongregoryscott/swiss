@@ -1,4 +1,4 @@
-import { compact, isEmpty, partition, sortBy } from "lodash-es";
+import { isEmpty } from "lodash-es";
 import path from "node:path";
 import { setTimeout } from "node:timers/promises";
 import type {
@@ -22,6 +22,7 @@ import { ReviewStore } from "./review-store.js";
 import { ReviewerRun } from "./reviewer-run.js";
 import { Reviewers } from "./reviewers.js";
 import { HunkSession } from "./session.js";
+import { Threads } from "./threads.js";
 import { ViewedSync } from "./viewed-sync.js";
 
 type ReviewOptions = {
@@ -153,6 +154,7 @@ class Review {
             if (
                 note?.sessionNoteId != null &&
                 note.status === "placed" &&
+                note.resolved == null &&
                 !Notes.hasReplies(notes, note)
             ) {
                 await session.remove(note.sessionNoteId);
@@ -226,39 +228,7 @@ class Review {
             Notes.carry(saved, before, files)
         );
         store.saveFiles(files);
-        const ids = new Map<string, string>();
-        let waiting = sortBy(
-            notes.filter(
-                ({ sessionNoteId, status }) =>
-                    sessionNoteId == null && status === "placed"
-            ),
-            "createdAt"
-        );
-        while (!isEmpty(waiting)) {
-            const [ready, later] = partition(
-                waiting,
-                ({ parentKey }) => parentKey == null || ids.has(parentKey)
-            );
-            if (isEmpty(ready)) {
-                return;
-            }
-            const added = await session.add(
-                ready.map((note) => ({
-                    author: note.source === "user" ? "you" : note.author,
-                    details: note.details,
-                    location:
-                        note.parentKey == null
-                            ? { line: note.line, side: note.side }
-                            : { replyTo: ids.get(note.parentKey)! },
-                    path: note.path!,
-                    summary: note.summary,
-                }))
-            );
-            for (const [index, note] of ready.entries()) {
-                ids.set(note.key, added[index]!);
-            }
-            waiting = later;
-        }
+        await Threads.add(session, { notes, shown: Notes.shown(notes) });
     }
 
     async #run(): Promise<void> {

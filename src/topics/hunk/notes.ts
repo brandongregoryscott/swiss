@@ -1,11 +1,20 @@
-import { findIndex, isEmpty, minBy } from "lodash-es";
+import { compact, findIndex, isEmpty, minBy } from "lodash-es";
 import { randomUUID } from "node:crypto";
 import type { FilePatch, PatchLine, Position } from "./patch.js";
+import { Text } from "../../shared/text.js";
 import { Patch } from "./patch.js";
 
 type NoteSource = "agent" | "user";
 
 type NoteStatus = "dismissed" | "lost" | "placed";
+
+// How a thread was resolved.
+type Outcome = "done" | "wontFix";
+
+type Resolution = {
+    at: string;
+    outcome: Outcome;
+};
 
 type Note = {
     author: string;
@@ -17,6 +26,9 @@ type Note = {
     path: null | string;
     // When it was posted to GitHub. Notes saved before posting existed don't have it.
     postedAt?: string;
+    // On a thread's first note, once the thread is resolved. Its sessionNoteId is then the short note
+    // that stands in for the thread.
+    resolved?: Resolution;
     // When it was last sent to Claude Code to fix.
     sentAt?: string;
     sessionNoteId: null | string;
@@ -43,6 +55,12 @@ type ChangedNote = {
     summary: string;
 };
 
+type ShownNote = {
+    author: string;
+    details: null | string;
+    summary: string;
+};
+
 type ScoredPosition = {
     distance: number;
     line: number;
@@ -50,10 +68,16 @@ type ScoredPosition = {
 };
 
 const CONTEXT_LINES = 3;
+const STAND_IN_WIDTH = 80;
 
 class Notes {
     // Who replies to notes sent to be fixed.
     static readonly FIXER = "fix agent";
+
+    static readonly OUTCOMES: Record<Outcome, string> = {
+        done: "Done",
+        wontFix: "Won't fix",
+    };
 
     static apply(notes: Note[], change: NoteChange): Note[] {
         const { kind, note, path } = change;
@@ -63,12 +87,19 @@ class Notes {
                 if (index !== known) {
                     return [saved];
                 }
+                // Deleting the note that stands in for a thread doesn't delete the thread.
+                if (saved.resolved != null) {
+                    return [{ ...saved, sessionNoteId: null }];
+                }
                 return saved.source === "user"
                     ? []
                     : [{ ...saved, status: "dismissed" as const }];
             });
         }
         if (known !== -1) {
+            if (notes[known]!.resolved != null) {
+                return notes;
+            }
             return notes.with(known, {
                 ...notes[known]!,
                 details: note.rationale ?? null,
@@ -80,15 +111,14 @@ class Notes {
         if (position == null) {
             return notes;
         }
+        const shown = new Set(Notes.shown(notes));
         const restored = notes.findIndex(
             (saved) =>
-                saved.sessionNoteId == null &&
-                saved.status === "placed" &&
+                shown.has(saved) &&
                 saved.line === position.line &&
                 saved.side === position.side &&
                 (path == null || saved.path === path) &&
-                sameText(saved.summary, note.summary) &&
-                sameText(saved.details, note.rationale)
+                isShownAs(saved, notes, note)
         );
         if (restored !== -1) {
             return notes.with(restored, {
@@ -132,6 +162,9 @@ class Notes {
             if (line != null) {
                 return [{ ...note, line }];
             }
+            if (Notes.isResolved(notes, note)) {
+                return [{ ...note, status: "lost" as const }];
+            }
             if (note.source === "agent") {
                 return [];
             }
@@ -157,6 +190,10 @@ class Notes {
         return !isEmpty(Notes.replies(notes, note));
     }
 
+    static isResolved(notes: Note[], note: Note): boolean {
+        return Notes.root(notes, note).resolved != null;
+    }
+
     // Notes picked for you when sending or posting them. A reply isn't, since it answers a reviewer
     // only you can see.
     static isYours(note: Note): boolean {
@@ -169,6 +206,11 @@ class Notes {
         );
     }
 
+    // Notes in threads that aren't resolved.
+    static open(notes: Note[]): Note[] {
+        return notes.filter((note) => !Notes.isResolved(notes, note));
+    }
+
     static replies(notes: Note[], note: Note): Note[] {
         return notes
             .filter(
@@ -176,6 +218,57 @@ class Notes {
                     parentKey === note.key && status === "placed"
             )
             .flatMap((reply) => [reply, ...Notes.replies(notes, reply)]);
+    }
+
+    // The first note of note's thread.
+    static root(notes: Note[], note: Note): Note {
+        const parent = notes.find(({ key }) => key === note.parentKey);
+        return parent == null ? note : Notes.root(notes, parent);
+    }
+
+    // The notes that belong in Hunk and aren't there. A resolved thread's replies don't.
+    static shown(notes: Note[]): Note[] {
+        return notes.filter(
+            (note) =>
+                note.sessionNoteId == null &&
+                note.status === "placed" &&
+                (note.resolved != null || !Notes.isResolved(notes, note))
+        );
+    }
+
+    // What Hunk shows for a note: itself, or the short note that stands in for a resolved thread.
+    static shownAs(note: Note, notes: Note[]): ShownNote {
+        const { author, details, resolved, source, summary } = note;
+        if (resolved == null) {
+            return {
+                author: source === "user" ? "you" : author,
+                details,
+                summary,
+            };
+        }
+        const replies = Notes.thread(notes, note.key).length - 1;
+        return {
+            author: `✓ ${Notes.OUTCOMES[resolved.outcome]}`,
+            details: null,
+            summary: compact([
+                Text.truncate(summary.replace(/\s+/g, " "), STAND_IN_WIDTH),
+                replies === 0
+                    ? null
+                    : `(${Text.pluralize(replies, "reply", "replies")})`,
+                // Hunk's own row of keys on a note can't be added to.
+                "· C to reopen",
+            ]).join(" "),
+        };
+    }
+
+    // A note and everything under it, with each reply after the note it answers.
+    static thread(notes: Note[], key: string): Note[] {
+        return [
+            ...notes.filter((note) => note.key === key),
+            ...notes
+                .filter(({ parentKey }) => parentKey === key)
+                .flatMap((reply) => Notes.thread(notes, reply.key)),
+        ];
     }
 }
 
@@ -257,6 +350,11 @@ function sharedContext(
     return shared;
 }
 
+function isShownAs(saved: Note, notes: Note[], note: ChangedNote): boolean {
+    const { details, summary } = Notes.shownAs(saved, notes);
+    return sameText(summary, note.summary) && sameText(details, note.rationale);
+}
+
 function sameText(
     left: null | string | undefined,
     right: null | string | undefined
@@ -264,5 +362,5 @@ function sameText(
     return (left ?? "").trim() === (right ?? "").trim();
 }
 
-export type { ChangedNote, Note, NoteChange };
+export type { ChangedNote, Note, NoteChange, Outcome };
 export { Notes };

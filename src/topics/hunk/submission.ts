@@ -22,7 +22,7 @@ type SubmissionOptions = {
 class Submission {
     // Notes that can be posted, yours first.
     static candidates(notes: Note[]): Note[] {
-        const postable = notes.filter(
+        const postable = Notes.open(notes).filter(
             ({ author, path, postedAt, status }) =>
                 status === "placed" &&
                 path != null &&

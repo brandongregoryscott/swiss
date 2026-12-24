@@ -99,7 +99,7 @@ function outputRules(subject: ReviewSubject): string {
         "- fileClusters: only when the instructions ask for the files to be grouped.",
         isEmpty(previous)
             ? null
-            : "- resolved: the numbers of your previous comments that the code has since dealt with. Your other previous comments are still on the diff, so don't repeat them, and don't raise dismissed ones again. Where the user has replied to one, take the reply as their answer: don't argue the same point in a new comment, and let it inform the summary and any score.",
+            : "- resolved: the numbers of your previous comments that the code has since dealt with. Your other previous comments are still on the diff, so don't repeat them, and don't raise ones marked dismissed or won't fix again. Raise one marked done again only if the code still has the problem. Where the user has replied to one, take the reply as their answer: don't argue the same point in a new comment, and let it inform the summary and any score.",
         editsPullRequest
             ? `- pullRequestEdit: the edit to the description and labels that the instructions ask for, which is made for you. find is text that occurs exactly once in the current description, copied exactly, and replace is what goes in its place. Leave find empty to add replace at the end. Change nothing else. The repo's labels are: ${labels.join(", ")}.`
             : "- Leave out any step that edits the description or labels.",
@@ -141,7 +141,11 @@ function discussion(pullRequest: PullRequestDetails): string {
 function previousComments(previous: Note[], notes: Note[]): string {
     return previous
         .map((note, index) => {
-            const status = note.status === "dismissed" ? " (dismissed)" : "";
+            const label =
+                note.resolved == null
+                    ? note.status
+                    : Notes.OUTCOMES[note.resolved.outcome].toLowerCase();
+            const status = label === "placed" ? "" : ` (${label})`;
             const replies = Notes.replies(notes, note).map(
                 (reply) =>
                     `   Reply from ${reply.source === "user" ? "the user" : reply.author}: ${noteText(reply)}`

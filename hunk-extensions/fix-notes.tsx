@@ -3,14 +3,19 @@ import type {
     HunkExtensionAPI,
 } from "hunkdiff/extension";
 import type { ReviewStore } from "../dist/topics/hunk/review-store.js";
+import type { PickNotes } from "./pick-notes.tsx";
 import { isExternalFailure } from "../dist/shared/errors.js";
+import { Text } from "../dist/shared/text.js";
 import { FixWorktrees } from "../dist/topics/hunk/fix-worktree.js";
 import { Fix } from "../dist/topics/hunk/fix.js";
-import { Notes } from "../dist/topics/hunk/notes.js";
 import { HunkSession } from "../dist/topics/hunk/session.js";
-import { countNotes, pickNotes } from "./pick-notes.tsx";
+import { countNotes } from "./pick-notes.tsx";
 
-export function registerFixNotes(hunk: HunkExtensionAPI, store: ReviewStore) {
+export function registerFixNotes(
+    hunk: HunkExtensionAPI,
+    store: ReviewStore,
+    pickNotes: PickNotes
+) {
     let isStarting = false;
 
     hunk.registerCommand(
@@ -22,7 +27,7 @@ export function registerFixNotes(hunk: HunkExtensionAPI, store: ReviewStore) {
             }
             isStarting = true;
             try {
-                await fix(context, store);
+                await fix(context, store, pickNotes);
             } catch (error) {
                 if (!isExternalFailure(error)) {
                     throw error;
@@ -35,13 +40,18 @@ export function registerFixNotes(hunk: HunkExtensionAPI, store: ReviewStore) {
     );
 }
 
-async function fix(context: ExtensionCommandContext, store: ReviewStore) {
+async function fix(
+    context: ExtensionCommandContext,
+    store: ReviewStore,
+    pickNotes: PickNotes
+) {
     const pullRequest = store.pullRequest();
     if (pullRequest == null) {
         return;
     }
-    const { dialogs, notify } = context;
-    const candidates = Fix.candidates(store.notes());
+    const { notify } = context;
+    const saved = store.notes();
+    const candidates = Fix.candidates(saved);
     if (candidates.length === 0) {
         notify("There are no notes to fix. Press c to add one");
         return;
@@ -53,36 +63,24 @@ async function fix(context: ExtensionCommandContext, store: ReviewStore) {
         clone,
         store.worktreesDirectory
     );
+    const { branch, changedFiles, directory, isNew } = worktree;
+    const changes =
+        changedFiles === 0
+            ? ""
+            : `, which has ${changedFiles} uncommitted ${changedFiles === 1 ? "file" : "files"}`;
     const notes = await pickNotes(context, {
         candidates,
-        describe: ({ sentAt }) => (sentAt == null ? "" : "(sent) "),
-        picked: candidates.filter(
-            (note) => Notes.isYours(note) && note.sentAt == null
-        ),
-        title: "Which notes should Claude Code fix?",
+        confirm: "open Claude Code",
+        describe: (note) => (Fix.isSent(saved, note) ? "(sent) " : ""),
+        subtitle: `On ${branch}, in ${isNew ? "a new worktree" : "your checkout"}${changes}: ${Text.displayPath(directory)}`,
+        ticked: candidates.filter((note) => !Fix.isSent(saved, note)),
+        title: "Fix with Claude Code",
     });
     if (notes == null) {
         return;
     }
     if (notes.length === 0) {
         notify("No notes were picked", "warning");
-        return;
-    }
-    const { branch, changedFiles, directory, isNew } = worktree;
-    const isConfirmed = await dialogs.confirm({
-        body: [
-            `${countNotes(notes)}, on ${branch} in ${isNew ? "a new worktree" : "your checkout"}:`,
-            directory,
-            ...(changedFiles === 0
-                ? []
-                : [
-                      `It has ${changedFiles} uncommitted ${changedFiles === 1 ? "file" : "files"} already.`,
-                  ]),
-        ].join("\n"),
-        confirmLabel: "Open",
-        title: "Open Claude Code to fix these?",
-    });
-    if (!isConfirmed) {
         return;
     }
     notify("Opening Claude Code...");
@@ -95,5 +93,7 @@ async function fix(context: ExtensionCommandContext, store: ReviewStore) {
         store,
         worktree,
     });
-    notify(`Sent ${countNotes(notes)} to Claude Code in ${directory}`);
+    notify(
+        `Sent ${countNotes(notes)} to Claude Code in ${Text.displayPath(directory)}`
+    );
 }

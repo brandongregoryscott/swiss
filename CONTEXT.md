@@ -70,6 +70,10 @@ _Avoid_: persona, agent, bot
 A comment on a line of the diff, from a reviewer or typed by you. A comment a reviewer returned is a note once it's on the diff.
 _Avoid_: finding, annotation
 
+**Thread**:
+A note and its replies. Resolving one, as done or won't fix, collapses it to a short note that stands in for it on the diff. The side pane has the full text, and reopening puts it back.
+_Avoid_: conversation, discussion
+
 **Lost note**:
 A note you typed whose line isn't in the pull request's diff any more. The side pane lists it. A reviewer's note is deleted instead.
 _Avoid_: stale note, orphan

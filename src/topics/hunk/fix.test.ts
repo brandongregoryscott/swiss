@@ -66,6 +66,42 @@ describe("Fix.candidates", () => {
     });
 });
 
+describe("Fix.candidates with replies", () => {
+    it("leaves a reply out when the note it answers can be sent", () => {
+        const notes = [
+            note({ key: "root" }),
+            note({ key: "reply", parentKey: "root" }),
+            note({ key: "gone", source: "agent", status: "dismissed" }),
+            note({ key: "orphan", parentKey: "gone" }),
+        ];
+
+        expect(Fix.candidates(notes).map(({ key }) => key)).toEqual([
+            "root",
+            "orphan",
+        ]);
+    });
+});
+
+describe("Fix.isSent", () => {
+    it("counts a sent note as new once you reply to it again", () => {
+        const root = note({ key: "root", sentAt: "2026-01-03T00:00:00.000Z" });
+        const reply = note({
+            createdAt: "2026-01-04T00:00:00.000Z",
+            key: "reply",
+            parentKey: "root",
+        });
+        const answer = {
+            ...reply,
+            author: Notes.FIXER,
+            source: "agent" as const,
+        };
+
+        expect(Fix.isSent([root], root)).toBe(true);
+        expect(Fix.isSent([root, answer], root)).toBe(true);
+        expect(Fix.isSent([root, reply], root)).toBe(false);
+    });
+});
+
 describe("Fix.prompt", () => {
     it("gives each note with its code, its thread and how to reply", () => {
         const parent = note({

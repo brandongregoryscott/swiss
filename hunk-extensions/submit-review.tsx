@@ -4,10 +4,11 @@ import type {
 } from "hunkdiff/extension";
 import type { PullRequestReviewEvent } from "../dist/shared/git/github.js";
 import type { ReviewStore } from "../dist/topics/hunk/review-store.js";
+import type { PickNotes } from "./pick-notes.tsx";
 import { isExternalFailure } from "../dist/shared/errors.js";
 import { Notes } from "../dist/topics/hunk/notes.js";
 import { Submission } from "../dist/topics/hunk/submission.js";
-import { countNotes, pickNotes } from "./pick-notes.tsx";
+import { countNotes } from "./pick-notes.tsx";
 
 // In the order GitHub lists them.
 const EVENTS: Record<string, PullRequestReviewEvent> = {
@@ -18,7 +19,8 @@ const EVENTS: Record<string, PullRequestReviewEvent> = {
 
 export function registerSubmitReview(
     hunk: HunkExtensionAPI,
-    store: ReviewStore
+    store: ReviewStore,
+    pickNotes: PickNotes
 ) {
     let isSubmitting = false;
 
@@ -31,7 +33,7 @@ export function registerSubmitReview(
             }
             isSubmitting = true;
             try {
-                await submit(context, store);
+                await submit(context, store, pickNotes);
             } catch (error) {
                 if (!isExternalFailure(error)) {
                     throw error;
@@ -44,7 +46,11 @@ export function registerSubmitReview(
     );
 }
 
-async function submit(context: ExtensionCommandContext, store: ReviewStore) {
+async function submit(
+    context: ExtensionCommandContext,
+    store: ReviewStore,
+    pickNotes: PickNotes
+) {
     const pullRequest = store.pullRequest();
     if (pullRequest == null) {
         return;
@@ -53,8 +59,9 @@ async function submit(context: ExtensionCommandContext, store: ReviewStore) {
     const candidates = Submission.candidates(store.notes());
     const notes = await pickNotes(context, {
         candidates,
-        picked: candidates.filter(Notes.isYours),
-        title: "Which notes should be posted?",
+        confirm: "continue",
+        ticked: candidates.filter(Notes.isYours),
+        title: "Post to GitHub",
     });
     if (notes == null) {
         return;

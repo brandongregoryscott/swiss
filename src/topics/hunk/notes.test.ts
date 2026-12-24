@@ -94,6 +94,27 @@ describe("Notes.apply", () => {
     });
 });
 
+describe("Notes.apply to a resolved thread", () => {
+    it("keeps the thread when the note standing in for it is deleted or changed", () => {
+        const root = note({
+            resolved: { at: "2026-01-02T03:04:05.000Z", outcome: "done" },
+            sessionNoteId: "mcp:1",
+            source: "user",
+        });
+        const change = {
+            note: changedNote({ id: "mcp:1", summary: "x" }),
+            path: null,
+        };
+
+        expect(Notes.apply([root], { ...change, kind: "updated" })).toEqual([
+            root,
+        ]);
+        expect(Notes.apply([root], { ...change, kind: "removed" })).toEqual([
+            { ...root, sessionNoteId: null },
+        ]);
+    });
+});
+
 describe("Notes.carry", () => {
     it("moves a note with its line", () => {
         const after = patchOf([
@@ -161,6 +182,21 @@ describe("Notes.carry", () => {
                 details: "In reply to: Rename this",
                 status: "lost",
             },
+        ]);
+    });
+
+    it("keeps a resolved thread whose code is gone", () => {
+        const root = note({
+            key: "root",
+            resolved: { at: "2026-01-02T03:04:05.000Z", outcome: "done" },
+        });
+        const reply = note({ key: "reply", parentKey: "root" });
+
+        const result = Notes.carry([root, reply], BEFORE, []);
+
+        expect(result).toEqual([
+            { ...root, status: "lost" },
+            { ...reply, status: "lost" },
         ]);
     });
 

@@ -34,18 +34,25 @@ describe("ReviewPrompt.build", () => {
         expect(result).not.toContain("your_previous_comments");
     });
 
-    it("numbers the reviewer's previous comments and marks dismissed ones", () => {
+    it("numbers the reviewer's previous comments and marks dismissed and resolved ones", () => {
         const result = ReviewPrompt.build(
             subject({
                 previous: [
                     note({ summary: "First" }),
                     note({ status: "dismissed", summary: "Second" }),
+                    note({
+                        resolved: {
+                            at: "2026-01-02T03:04:05.000Z",
+                            outcome: "wontFix",
+                        },
+                        summary: "Third",
+                    }),
                 ],
             })
         );
 
         expect(result).toContain(
-            "1. app.ts:1: First\n2. app.ts:1 (dismissed): Second"
+            "1. app.ts:1: First\n2. app.ts:1 (dismissed): Second\n3. app.ts:1 (won't fix): Third"
         );
     });
 
