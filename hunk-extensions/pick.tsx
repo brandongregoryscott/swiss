@@ -8,32 +8,32 @@ import { useSyncExternalStore } from "react";
 import type { Note } from "../dist/topics/hunk/notes.js";
 import { Checklist } from "../dist/topics/hunk/checklist.js";
 
-type PickNotesOptions = {
-    candidates: Note[];
+type PickOptions<T> = {
+    candidates: T[];
     // What enter does.
     confirm: string;
-    describe?: (note: Note) => string;
+    label: (item: T) => string;
     subtitle?: string;
-    ticked: Note[];
+    ticked: T[];
     title: string;
 };
 
-export type PickNotes = (
+export type Pick = <T>(
     context: ExtensionCommandContext,
-    options: PickNotesOptions
-) => Promise<Note[] | null>;
+    options: PickOptions<T>
+) => Promise<T[] | null>;
 
-type Picker = PickNotesOptions & { list: Checklist<Note> };
+type Picker<T> = PickOptions<T> & { list: Checklist<T> };
 
-const ID = "pick-notes";
+const ID = "pick";
 const MAX_HEIGHT = 18;
 const MIN_HEIGHT = 5;
 
 // Hunk's own dialogs only take one choice, so this is a pane that has the keyboard while it's open.
-export function registerPickNotes(hunk: HunkExtensionAPI): PickNotes {
+export function registerPick(hunk: HunkExtensionAPI): Pick {
     const listeners = new Set<() => void>();
-    let picker: null | Picker = null;
-    let picked: Note[] | null = null;
+    let picker: null | Picker<unknown> = null;
+    let picked: null | unknown[] = null;
     let onClosed = () => {};
     let version = 0;
 
@@ -54,10 +54,10 @@ export function registerPickNotes(hunk: HunkExtensionAPI): PickNotes {
         component: (props) => {
             useSyncExternalStore(subscribe, () => version);
             return picker == null ? null : (
-                <PickNotesPane
+                <PickPane
                     {...props}
-                    onPick={(note) => {
-                        picker?.list.pick(note);
+                    onPick={(item) => {
+                        picker?.list.pick(item);
                         publish();
                     }}
                     picker={picker}
@@ -79,7 +79,7 @@ export function registerPickNotes(hunk: HunkExtensionAPI): PickNotes {
                       )
                   ),
         resizable: false,
-        title: "Pick notes",
+        title: "Pick",
     });
 
     hunk.registerKeyboardMode({
@@ -98,15 +98,21 @@ export function registerPickNotes(hunk: HunkExtensionAPI): PickNotes {
             publish();
             return "handled";
         },
-        title: "Pick notes",
+        title: "Pick",
     });
 
-    return async (context, options) => {
+    return async <T,>(
+        context: ExtensionCommandContext,
+        options: PickOptions<T>
+    ) => {
         const { candidates, ticked } = options;
         if (candidates.length === 0) {
             return [];
         }
-        picker = { ...options, list: new Checklist(candidates, ticked) };
+        picker = {
+            ...options,
+            list: new Checklist(candidates, ticked),
+        } as unknown as Picker<unknown>;
         picked = null;
         publish();
         context.panes.open(ID);
@@ -119,7 +125,7 @@ export function registerPickNotes(hunk: HunkExtensionAPI): PickNotes {
         context.panes.close(ID);
         picker = null;
         publish();
-        return picked;
+        return picked as null | T[];
     };
 }
 
@@ -134,14 +140,17 @@ export function labelOf({ author, line, path, source, summary }: Note): string {
     return `${source === "user" ? "you" : author} ${name}:${line} ${summary.replace(/\s+/g, " ")}`;
 }
 
-function PickNotesPane({
+function PickPane({
     height,
     onPick,
     picker,
     theme,
     width,
-}: ExtensionPaneProps & { onPick: (note: Note) => void; picker: Picker }) {
-    const { confirm, describe = () => "", list, subtitle, title } = picker;
+}: ExtensionPaneProps & {
+    onPick: (item: unknown) => void;
+    picker: Picker<unknown>;
+}) {
+    const { confirm, label, list, subtitle, title } = picker;
     const rows = list.visible(Math.max(1, height - headingRows(picker)));
     const count = `${list.ticked.length} of ${list.items.length} ticked`;
 
@@ -157,13 +166,13 @@ function PickNotesPane({
                     style={{ fg: theme.muted }}
                 />
             )}
-            {rows.map(({ isCurrent, isTicked, item }) => (
+            {rows.map(({ isCurrent, isTicked, item }, index) => (
                 <text
                     content={fit(
-                        `${isCurrent ? " › " : "   "}${isTicked ? "[x]" : "[ ]"} ${describe(item)}${labelOf(item)}`,
+                        `${isCurrent ? " › " : "   "}${isTicked ? "[x]" : "[ ]"} ${label(item)}`,
                         width
                     )}
-                    key={item.key}
+                    key={index}
                     onMouseDown={() => onPick(item)}
                     style={{ fg: isCurrent ? theme.accent : theme.text }}
                 />
@@ -179,7 +188,7 @@ function PickNotesPane({
     );
 }
 
-function handleKey(list: Checklist<Note>, key: ExtensionKeyEvent) {
+function handleKey(list: Checklist<unknown>, key: ExtensionKeyEvent) {
     if (isKey(key, "down", "j")) {
         list.move(1);
     } else if (isKey(key, "up", "k")) {
@@ -199,7 +208,7 @@ function isKey(
 }
 
 // The title, the keys and the subtitle.
-function headingRows({ subtitle }: PickNotesOptions): number {
+function headingRows({ subtitle }: { subtitle?: string }): number {
     return subtitle == null ? 2 : 3;
 }
 

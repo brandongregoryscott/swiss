@@ -1,5 +1,4 @@
 import { Config } from "@oclif/core";
-import { first } from "lodash-es";
 import { mkdtempSync, rmSync, writeFileSync } from "node:fs";
 import { tmpdir } from "node:os";
 import path from "node:path";
@@ -7,7 +6,6 @@ import { afterEach, beforeEach, describe, expect, it, vi } from "vitest";
 import type { PullRequestDetails } from "../../shared/git/github.js";
 import { GitHub } from "../../shared/git/github.js";
 import { ScriptedPrompts } from "../../shared/scripted-prompts.js";
-import { ReviewStore } from "../../topics/hunk/review-store.js";
 import { Review } from "../../topics/hunk/review.js";
 import { ReviewerRun } from "../../topics/hunk/reviewer-run.js";
 import Hunk from "./index.js";
@@ -44,31 +42,8 @@ afterEach(() => {
 });
 
 describe("Hunk", () => {
-    it("asks which reviewers to run, saying which have seen this version", async () => {
-        const { hunk, open, prompts } = await command([PULL_REQUEST], [[]]);
-        ReviewStore.forPullRequest(
-            hunk.config.dataDir,
-            { host: "github.com", name: "app", owner: "acme" },
-            7
-        ).updateReport("style", { headSha: "abc123", status: "done" });
-
-        await hunk.run();
-
-        expect(first(prompts.shown)!.options).toMatchObject([
-            { hint: "Checks security", label: "security" },
-            {
-                hint: "Checks style; already reviewed this version",
-                label: "style",
-            },
-        ]);
-        expect(open).toHaveBeenCalledOnce();
-    });
-
-    it("doesn't ask when a flag says who to run", async () => {
-        const { hunk, open, prompts } = await command([
-            PULL_REQUEST,
-            "--no-reviewers",
-        ]);
+    it("opens without asking or running any reviewers", async () => {
+        const { hunk, open, prompts } = await command([PULL_REQUEST]);
 
         await hunk.run();
 
@@ -96,8 +71,8 @@ describe("Hunk", () => {
     });
 });
 
-async function command(args: string[], answers: unknown[] = []) {
-    const { prompts, terminal } = ScriptedPrompts.terminal(answers);
+async function command(args: string[]) {
+    const { prompts, terminal } = ScriptedPrompts.terminal([]);
     const hunk = new Hunk(
         args,
         await Config.load(path.join(import.meta.dirname, "../../.."))

@@ -48,7 +48,7 @@
 - [`swiss gen uuid`](#swiss-gen-uuid)
 - [`swiss git squash MESSAGE... [--from BRANCH]`](#swiss-git-squash-message---from-branch)
 - [`swiss help [COMMAND]`](#swiss-help-command)
-- [`swiss hunk [PULLREQUEST] [-a | -n | -r <value>...]`](#swiss-hunk-pullrequest--a---n---r-value)
+- [`swiss hunk [PULLREQUEST] [-a | -r <value>...]`](#swiss-hunk-pullrequest--a---r-value)
 - [`swiss hunk reviewers`](#swiss-hunk-reviewers)
 - [`swiss jq FILTER [FILE]`](#swiss-jq-filter-file)
 - [`swiss jq count-by ARRAY FIELD [FILE]`](#swiss-jq-count-by-array-field-file)
@@ -1703,26 +1703,25 @@ DESCRIPTION
   Display help for swiss.
 ```
 
-## `swiss hunk [PULLREQUEST] [-a | -n | -r <value>...]`
+## `swiss hunk [PULLREQUEST] [-a | -r <value>...]`
 
-Review a pull request in Hunk, with comments from the reviewers you pick.
+Review a pull request in Hunk, with comments from reviewers if you ask for them.
 
 ```
 USAGE
-  $ swiss hunk [PULLREQUEST] [-a | -n | -r <value>...]
+  $ swiss hunk [PULLREQUEST] [-a | -r <value>...]
 
 ARGUMENTS
   [PULLREQUEST]  The pull request's number, URL or owner/repo#number; the current branch's by default
 
 FLAGS
-  -a, --all                  Run every reviewer
-  -n, --no-reviewers         Open it without running any
-  -r, --reviewer=<value>...  Run this reviewer; repeat it for more
+  -a, --all                  Start every reviewer as it opens
+  -r, --reviewer=<value>...  Start this reviewer as it opens; repeat it for more
 
 DESCRIPTION
-  Review a pull request in Hunk, with comments from the reviewers you pick.
+  Review a pull request in Hunk, with comments from reviewers if you ask for them.
 
-  Hunk opens right away, and each reviewer's comments appear as it finishes. Quitting stops any still running. Your
+  Press A to pick reviewers to run. Each one's comments appear as it finishes. Quitting stops any still running. Your
   notes and theirs are saved as they're added, so running this again picks the review back up. After new commits, notes
   move with their code: a reviewer's note is dropped when its code is gone, and yours is listed in the side pane
   instead.
@@ -1747,15 +1746,11 @@ DESCRIPTION
   A review unused for 30 days is deleted, unless it has notes you wrote.
 
 EXAMPLES
-  Pick reviewers for a pull request in this repo
+  Open a pull request in this repo
 
     $ swiss hunk 123
 
-  Read it, with the notes saved last time
-
-    $ swiss hunk 123 --no-reviewers
-
-  Run two reviewers on a pull request in any repo
+  Start two reviewers as it opens, on a pull request in any repo
 
     $ swiss hunk https://github.com/acme/app/pull/123 -r style -r security
 ```

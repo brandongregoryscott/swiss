@@ -8,7 +8,7 @@ import { isExternalFailure } from "../dist/shared/errors.js";
 import { Notes } from "../dist/topics/hunk/notes.js";
 import { HunkSession } from "../dist/topics/hunk/session.js";
 import { Threads } from "../dist/topics/hunk/threads.js";
-import { labelOf } from "./pick-notes.tsx";
+import { labelOf } from "./pick.tsx";
 
 const FRAME_MS = 20;
 const STEP_LIMIT = 50;

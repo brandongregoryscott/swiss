@@ -3,18 +3,18 @@ import type {
     HunkExtensionAPI,
 } from "hunkdiff/extension";
 import type { ReviewStore } from "../dist/topics/hunk/review-store.js";
-import type { PickNotes } from "./pick-notes.tsx";
+import type { Pick } from "./pick.tsx";
 import { isExternalFailure } from "../dist/shared/errors.js";
 import { Text } from "../dist/shared/text.js";
 import { FixWorktrees } from "../dist/topics/hunk/fix-worktree.js";
 import { Fix } from "../dist/topics/hunk/fix.js";
 import { HunkSession } from "../dist/topics/hunk/session.js";
-import { countNotes } from "./pick-notes.tsx";
+import { countNotes, labelOf } from "./pick.tsx";
 
 export function registerFixNotes(
     hunk: HunkExtensionAPI,
     store: ReviewStore,
-    pickNotes: PickNotes
+    pick: Pick
 ) {
     let isStarting = false;
 
@@ -27,7 +27,7 @@ export function registerFixNotes(
             }
             isStarting = true;
             try {
-                await fix(context, store, pickNotes);
+                await fix(context, store, pick);
             } catch (error) {
                 if (!isExternalFailure(error)) {
                     throw error;
@@ -43,7 +43,7 @@ export function registerFixNotes(
 async function fix(
     context: ExtensionCommandContext,
     store: ReviewStore,
-    pickNotes: PickNotes
+    pick: Pick
 ) {
     const pullRequest = store.pullRequest();
     if (pullRequest == null) {
@@ -68,10 +68,11 @@ async function fix(
         changedFiles === 0
             ? ""
             : `, which has ${changedFiles} uncommitted ${changedFiles === 1 ? "file" : "files"}`;
-    const notes = await pickNotes(context, {
+    const notes = await pick(context, {
         candidates,
         confirm: "open Claude Code",
-        describe: (note) => (Fix.isSent(saved, note) ? "(sent) " : ""),
+        label: (note) =>
+            `${Fix.isSent(saved, note) ? "(sent) " : ""}${labelOf(note)}`,
         subtitle: `On ${branch}, in ${isNew ? "a new worktree" : "your checkout"}${changes}: ${Text.displayPath(directory)}`,
         ticked: candidates.filter((note) => !Fix.isSent(saved, note)),
         title: "Fix with Claude Code",

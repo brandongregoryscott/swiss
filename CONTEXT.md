@@ -63,7 +63,7 @@ One pull request opened in Hunk with `swiss hunk`, and everything saved about it
 _Avoid_: session, which is Hunk's word for one open window
 
 **Reviewer**:
-A prompt in `~/reviewer-agents` that Claude Code runs over a pull request, as `<name>.md` with its settings in frontmatter. It returns comments and a summary, and swiss does the rest. swiss knows nothing about particular reviewers.
+A prompt in `~/reviewer-agents` that Claude Code runs over a pull request when you ask for it, as `<name>.md` with its settings in frontmatter. It returns comments and a summary, and swiss does the rest. swiss knows nothing about particular reviewers.
 _Avoid_: persona, agent, bot
 
 **Note**:

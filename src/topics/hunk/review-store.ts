@@ -1,4 +1,4 @@
-import { isArray, sortBy, without } from "lodash-es";
+import { isArray, sortBy, union, without } from "lodash-es";
 import {
     mkdirSync,
     readdirSync,
@@ -146,6 +146,19 @@ class ReviewStore {
         return this.#readList("reports.json");
     }
 
+    // The reviewers asked for from Hunk that haven't been started. Hunk asks and swiss starts them,
+    // so they're stopped and cleaned up like the ones named on the command line.
+    requestedReviewers(): string[] {
+        return this.#readList("requests.json");
+    }
+
+    requestReviewers(names: string[]): void {
+        this.#write(
+            "requests.json",
+            JSON.stringify(union(this.requestedReviewers(), names))
+        );
+    }
+
     saveFiles(files: FilePatch[]): void {
         this.#write("files.json", JSON.stringify(files));
     }
@@ -168,6 +181,12 @@ class ReviewStore {
                 this.updateReport(reviewer, { status: "stopped" });
             }
         }
+    }
+
+    takeRequestedReviewers(): string[] {
+        const names = this.requestedReviewers();
+        rmSync(path.join(this.directory, "requests.json"), { force: true });
+        return names;
     }
 
     updateNotes(update: (notes: Note[]) => Note[]): Note[] {

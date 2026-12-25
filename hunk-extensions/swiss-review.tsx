@@ -8,8 +8,9 @@ import type {
 import { Notes } from "../dist/topics/hunk/notes.js";
 import { ReviewStore } from "../dist/topics/hunk/review-store.js";
 import { HunkSession } from "../dist/topics/hunk/session.js";
+import { registerAskReviewers } from "./ask-reviewers.tsx";
 import { registerFixNotes } from "./fix-notes.tsx";
-import { registerPickNotes } from "./pick-notes.tsx";
+import { registerPick } from "./pick.tsx";
 import { registerResolveThread } from "./resolve-thread.tsx";
 import { registerSubmitReview } from "./submit-review.tsx";
 import { registerViewedFiles } from "./viewed-files.tsx";
@@ -74,9 +75,10 @@ export default function swissReview(hunk: HunkExtensionAPI) {
     hunk.configureSession({ viewPreferences: "transient" });
     store.savePid(process.pid);
     registerViewedFiles(hunk, store);
-    const pickNotes = registerPickNotes(hunk);
-    registerSubmitReview(hunk, store, pickNotes);
-    registerFixNotes(hunk, store, pickNotes);
+    const pick = registerPick(hunk);
+    registerAskReviewers(hunk, store, pick, PANE);
+    registerSubmitReview(hunk, store, pick);
+    registerFixNotes(hunk, store, pick);
     registerResolveThread(hunk, store);
 
     hunk.on("note_created", ({ note }) => {
@@ -178,7 +180,13 @@ function rowsOf(reports: ReviewReport[], notes: Note[]): Row[] {
     const lost = lostNotes(notes);
     const resolved = notes.filter((note) => note.resolved != null);
     if (reports.length === 0 && lost.length === 0 && resolved.length === 0) {
-        return [{ indent: 1, text: "No reviewers have run.", tone: "muted" }];
+        return [
+            {
+                indent: 1,
+                text: "No reviewers have run. Press A to ask some.",
+                tone: "muted",
+            },
+        ];
     }
     return [
         ...(lost.length === 0

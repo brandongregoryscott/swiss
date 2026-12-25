@@ -35,12 +35,15 @@ type ReviewOptions = {
     viewer: string;
 };
 
-type RunContext = {
-    checkout: Checkout;
+type SessionContext = {
     files: FilePatch[];
-    labels: string[];
     session: HunkSession;
 };
+
+type RunContext = {
+    checkout: Checkout;
+    labels: string[];
+} & SessionContext;
 
 const CONNECT_TIMEOUT_MS = 2 * 60 * 1000;
 const EXTENSION = path.resolve(
@@ -53,7 +56,9 @@ const STOP_SIGNALS = ["SIGHUP", "SIGTERM"] as const;
 class Review {
     readonly #options: ReviewOptions;
     readonly #problems: string[] = [];
+    readonly #running = new Set<string>();
     readonly #stop = new AbortController();
+    #checkout: null | Promise<Checkout> = null;
 
     constructor(options: ReviewOptions) {
         this.#options = options;
@@ -81,15 +86,14 @@ class Review {
         store.updateNotes(Notes.detach);
         store.clearPid();
         store.stopReports();
-        for (const reviewer of reviewers) {
-            this.#report(reviewer, { error: null, status: "running" });
-        }
+        store.takeRequestedReviewers();
+        this.#markRunning(reviewers);
         const stop = () => this.#stop.abort();
         for (const signal of STOP_SIGNALS) {
             process.once(signal, stop);
         }
         const token = await GitHub.token(repo.host);
-        const reviewing = this.#run();
+        const reviewing = this.#run(reviewers);
         reviewing.catch(() => this.#stop.abort());
         try {
             await Exec.interactive(
@@ -167,6 +171,23 @@ class Review {
         return reviewer.editsPullRequest && pullRequest.author === viewer;
     }
 
+    // Shared by every reviewer, and only made once one runs.
+    #checkOut(): Promise<Checkout> {
+        const { cacheDir, clones, pullRequest, repo } = this.#options;
+        this.#checkout ??= Checkout.create({
+            cacheDir,
+            clones,
+            repo,
+            sha: pullRequest.headSha,
+            signal: this.#stop.signal,
+        }).catch((error: unknown) => {
+            // So the next reviewer asked for tries again.
+            this.#checkout = null;
+            throw error;
+        });
+        return this.#checkout;
+    }
+
     async #connect(): Promise<HunkSession> {
         const { signal } = this.#stop;
         const deadline = Date.now() + CONNECT_TIMEOUT_MS;
@@ -183,7 +204,7 @@ class Review {
         );
     }
 
-    #fail(reviewers: Reviewer[], error: unknown): void {
+    #fail(reviewers: Array<Pick<Reviewer, "name">>, error: unknown): void {
         const isStopped = this.#stop.signal.aborted;
         if (!isStopped && !isExternalFailure(error)) {
             throw error;
@@ -217,7 +238,17 @@ class Review {
         }
     }
 
-    #report(reviewer: Reviewer, fields: Partial<ReviewReport>): void {
+    #markRunning(reviewers: Array<Pick<Reviewer, "name">>): void {
+        for (const reviewer of reviewers) {
+            this.#running.add(reviewer.name);
+            this.#report(reviewer, { error: null, status: "running" });
+        }
+    }
+
+    #report(
+        reviewer: Pick<Reviewer, "name">,
+        fields: Partial<ReviewReport>
+    ): void {
         this.#options.store.updateReport(reviewer.name, fields);
     }
 
@@ -231,49 +262,68 @@ class Review {
         await Threads.add(session, { notes, shown: Notes.shown(notes) });
     }
 
-    async #run(): Promise<void> {
-        const { cacheDir, clones, pullRequest, repo, reviewers } =
-            this.#options;
+    // Runs the reviewers named up front, then any asked for from Hunk until it closes.
+    async #run(reviewers: Reviewer[]): Promise<void> {
+        const { store } = this.#options;
         const { signal } = this.#stop;
-        let checkout: Checkout | null = null;
-        let pending = reviewers;
+        const session = this.#setUp();
+        const batches: Array<Promise<void>> = [];
+        let failure: { error: unknown } | null = null;
+        const track = (batch: Promise<void>) => {
+            batches.push(
+                batch.catch((error: unknown) => {
+                    failure = { error };
+                    this.#stop.abort();
+                })
+            );
+        };
+
+        track(this.#runReviewers(reviewers, session));
         try {
-            const session = await this.#connect();
-            const files = await session.files();
-            await this.#restore(session, files);
-            if (isEmpty(reviewers)) {
-                return;
-            }
-            const needsLabels = reviewers.some((reviewer) =>
-                this.#canEdit(reviewer)
-            );
-            const labels = needsLabels ? await GitHub.listLabels(repo) : [];
-            checkout = await Checkout.create({
-                cacheDir,
-                clones,
-                repo,
-                sha: pullRequest.headSha,
-                signal,
-            });
-            const context = { checkout, files, labels, session };
-            pending = [];
-            await Promise.all(
-                reviewers.map((reviewer) =>
-                    this.#runReviewer(reviewer, context).catch(
-                        (error: unknown) => this.#fail([reviewer], error)
-                    )
-                )
-            );
+            await session;
         } catch (error) {
+            // Reviewers report this themselves.
             if (isEmpty(reviewers) && !signal.aborted) {
+                this.#fail([], error);
                 this.#problems.push(
                     `Your saved notes weren't put back: ${(error as Error).message}`
                 );
             }
-            this.#fail(pending, error);
-        } finally {
-            await checkout?.remove();
         }
+        while (!signal.aborted) {
+            const names = store.takeRequestedReviewers();
+            if (!isEmpty(names)) {
+                track(this.#runRequested(names, session));
+            }
+            // Rejects when Hunk closes, which ends the loop.
+            await setTimeout(POLL_MS, undefined, { signal }).catch(() => {});
+        }
+        await Promise.all(batches);
+
+        const checkout = await this.#checkout?.catch(() => null);
+        await checkout?.remove();
+        if (failure != null) {
+            throw (failure as { error: unknown }).error;
+        }
+    }
+
+    async #runRequested(
+        names: string[],
+        session: Promise<SessionContext>
+    ): Promise<void> {
+        const wanted = names.filter((name) => !this.#running.has(name));
+        let reviewers: Reviewer[];
+        try {
+            reviewers = Reviewers.named(await Reviewers.list(), wanted);
+        } catch (error) {
+            this.#fail(
+                wanted.map((name) => ({ name })),
+                error
+            );
+            return;
+        }
+        this.#markRunning(reviewers);
+        await this.#runReviewers(reviewers, session);
     }
 
     async #runReviewer(reviewer: Reviewer, context: RunContext): Promise<void> {
@@ -321,6 +371,48 @@ class Review {
                 );
             }
         }
+    }
+
+    async #runReviewers(
+        reviewers: Reviewer[],
+        session: Promise<SessionContext>
+    ): Promise<void> {
+        const { repo } = this.#options;
+        if (isEmpty(reviewers)) {
+            return;
+        }
+        let pending = reviewers;
+        try {
+            const opened = await session;
+            const needsLabels = reviewers.some((reviewer) =>
+                this.#canEdit(reviewer)
+            );
+            const labels = needsLabels ? await GitHub.listLabels(repo) : [];
+            const checkout = await this.#checkOut();
+            const context = { ...opened, checkout, labels };
+            pending = [];
+            await Promise.all(
+                reviewers.map((reviewer) =>
+                    this.#runReviewer(reviewer, context)
+                        .catch((error: unknown) =>
+                            this.#fail([reviewer], error)
+                        )
+                        .finally(() => this.#running.delete(reviewer.name))
+                )
+            );
+        } catch (error) {
+            this.#fail(pending, error);
+            for (const { name } of pending) {
+                this.#running.delete(name);
+            }
+        }
+    }
+
+    async #setUp(): Promise<SessionContext> {
+        const session = await this.#connect();
+        const files = await session.files();
+        await this.#restore(session, files);
+        return { files, session };
     }
 }
 

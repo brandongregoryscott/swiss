@@ -1,4 +1,4 @@
-import { mkdtempSync, rmSync } from "node:fs";
+import { mkdtempSync, rmSync, writeFileSync } from "node:fs";
 import { tmpdir } from "node:os";
 import path from "node:path";
 import { afterEach, beforeEach, describe, expect, it, vi } from "vitest";
@@ -127,6 +127,36 @@ describe("Review.open", () => {
         expect(remove).toHaveBeenCalledOnce();
     });
 
+    it("runs reviewers asked for while Hunk is open, sharing one checkout", async () => {
+        const remove = stubCheckout();
+        vi.stubEnv("SWISS_REVIEWER_AGENTS_DIR", dataDir);
+        for (const name of ["security", "style"]) {
+            writeFileSync(
+                path.join(dataDir, `${name}.md`),
+                `---\ndescription: ${name}\n---\n\nCheck it.\n`
+            );
+        }
+        vi.spyOn(session, "add").mockResolvedValue(["mcp:1"]);
+        vi.spyOn(ReviewerRun, "start").mockResolvedValue(result());
+
+        const opened = review([]).open();
+        for (const [index, name] of ["style", "security"].entries()) {
+            await vi.waitFor(() => expect(Exec.interactive).toHaveBeenCalled());
+            store.requestReviewers([name]);
+            await vi.waitFor(() =>
+                expect(
+                    store.reports().filter(({ status }) => status === "done")
+                ).toHaveLength(index + 1)
+            );
+        }
+        closeHunk();
+
+        expect(await opened).toEqual([]);
+        expect(Checkout.create).toHaveBeenCalledOnce();
+        expect(remove).toHaveBeenCalledOnce();
+        vi.unstubAllEnvs();
+    });
+
     it("edits the viewer's own pull request", async () => {
         stubCheckout();
         const apply = stubEdit();
@@ -143,11 +173,13 @@ describe("Review.open", () => {
         const apply = stubEdit();
 
         const opened = review([reviewer("risk")], "bob").open();
-        await vi.waitFor(() => expect(remove).toHaveBeenCalled());
+        await vi.waitFor(() =>
+            expect(store.reports()).toMatchObject([{ status: "done" }])
+        );
         closeHunk();
         await opened;
 
-        expect(store.reports()).toMatchObject([{ status: "done" }]);
+        expect(remove).toHaveBeenCalledOnce();
         expect(apply).not.toHaveBeenCalled();
     });
 });

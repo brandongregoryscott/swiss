@@ -4,11 +4,11 @@ import type {
 } from "hunkdiff/extension";
 import type { PullRequestReviewEvent } from "../dist/shared/git/github.js";
 import type { ReviewStore } from "../dist/topics/hunk/review-store.js";
-import type { PickNotes } from "./pick-notes.tsx";
+import type { Pick } from "./pick.tsx";
 import { isExternalFailure } from "../dist/shared/errors.js";
 import { Notes } from "../dist/topics/hunk/notes.js";
 import { Submission } from "../dist/topics/hunk/submission.js";
-import { countNotes } from "./pick-notes.tsx";
+import { countNotes, labelOf } from "./pick.tsx";
 
 // In the order GitHub lists them.
 const EVENTS: Record<string, PullRequestReviewEvent> = {
@@ -20,7 +20,7 @@ const EVENTS: Record<string, PullRequestReviewEvent> = {
 export function registerSubmitReview(
     hunk: HunkExtensionAPI,
     store: ReviewStore,
-    pickNotes: PickNotes
+    pick: Pick
 ) {
     let isSubmitting = false;
 
@@ -33,7 +33,7 @@ export function registerSubmitReview(
             }
             isSubmitting = true;
             try {
-                await submit(context, store, pickNotes);
+                await submit(context, store, pick);
             } catch (error) {
                 if (!isExternalFailure(error)) {
                     throw error;
@@ -49,7 +49,7 @@ export function registerSubmitReview(
 async function submit(
     context: ExtensionCommandContext,
     store: ReviewStore,
-    pickNotes: PickNotes
+    pick: Pick
 ) {
     const pullRequest = store.pullRequest();
     if (pullRequest == null) {
@@ -57,9 +57,10 @@ async function submit(
     }
     const { dialogs, notify } = context;
     const candidates = Submission.candidates(store.notes());
-    const notes = await pickNotes(context, {
+    const notes = await pick(context, {
         candidates,
         confirm: "continue",
+        label: labelOf,
         ticked: candidates.filter(Notes.isYours),
         title: "Post to GitHub",
     });

@@ -1,9 +1,7 @@
 import { Args, Flags } from "@oclif/core";
-import { compact, isEmpty } from "lodash-es";
+import { compact } from "lodash-es";
 import path from "node:path";
 import type { GitHubRepo } from "../../shared/git/github.js";
-import type { ReviewStore as Store } from "../../topics/hunk/review-store.js";
-import type { Reviewer } from "../../topics/hunk/reviewers.js";
 import { SwissCommand } from "../../shared/command.js";
 import { ConfigError } from "../../shared/config/config.js";
 import { OrgConfigSection } from "../../shared/config/org-config.js";
@@ -17,12 +15,6 @@ import { ReviewStore } from "../../topics/hunk/review-store.js";
 import { Review } from "../../topics/hunk/review.js";
 import { Reviewers } from "../../topics/hunk/reviewers.js";
 
-type PickOptions = {
-    headSha: string;
-    reviewers: Reviewer[];
-    store: Store;
-};
-
 class Hunk extends SwissCommand {
     static override args = {
         pullRequest: Args.string({
@@ -33,9 +25,9 @@ class Hunk extends SwissCommand {
 
     static override cancelled = "Nothing opened";
 
-    static override description = `Review a pull request in Hunk, with comments from the reviewers you pick.
+    static override description = `Review a pull request in Hunk, with comments from reviewers if you ask for them.
 
-Hunk opens right away, and each reviewer's comments appear as it finishes. Quitting stops any still running. Your notes and theirs are saved as they're added, so running this again picks the review back up. After new commits, notes move with their code: a reviewer's note is dropped when its code is gone, and yours is listed in the side pane instead.
+Press A to pick reviewers to run. Each one's comments appear as it finishes. Quitting stops any still running. Your notes and theirs are saved as they're added, so running this again picks the review back up. After new commits, notes move with their code: a reviewer's note is dropped when its code is gone, and yours is listed in the side pane instead.
 
 Reviewers are prompts in ~/reviewer-agents, listed by \`<%= config.bin %> hunk reviewers\`. They run in Claude Code, reading a temporary checkout of the pull request that's removed when you quit. A reviewer set up to can edit the description and labels of a pull request you opened.
 
@@ -50,38 +42,30 @@ A review unused for 30 days is deleted, unless it has notes you wrote.`;
     static override examples = [
         {
             command: "<%= config.bin %> <%= command.id %> 123",
-            description: "Pick reviewers for a pull request in this repo",
-        },
-        {
-            command: "<%= config.bin %> <%= command.id %> 123 --no-reviewers",
-            description: "Read it, with the notes saved last time",
+            description: "Open a pull request in this repo",
         },
         {
             command:
                 "<%= config.bin %> <%= command.id %> https://github.com/acme/app/pull/123 -r style -r security",
-            description: "Run two reviewers on a pull request in any repo",
+            description:
+                "Start two reviewers as it opens, on a pull request in any repo",
         },
     ];
 
     static override flags = {
         all: Flags.boolean({
             char: "a",
-            description: "Run every reviewer",
-            exclusive: ["no-reviewers", "reviewer"],
-        }),
-        "no-reviewers": Flags.boolean({
-            char: "n",
-            description: "Open it without running any",
-            exclusive: ["all", "reviewer"],
+            description: "Start every reviewer as it opens",
+            exclusive: ["reviewer"],
         }),
         reviewer: Flags.string({
             char: "r",
-            description: "Run this reviewer; repeat it for more",
+            description: "Start this reviewer as it opens; repeat it for more",
             multiple: true,
         }),
     };
 
-    static override usage = "hunk [PULLREQUEST] [-a | -n | -r <value>...]";
+    static override usage = "hunk [PULLREQUEST] [-a | -r <value>...]";
 
     async run(): Promise<void> {
         const { args, flags } = await this.parse(Hunk);
@@ -91,11 +75,11 @@ A review unused for 30 days is deleted, unless it has notes you wrote.`;
             args.pullRequest,
             process.cwd()
         );
-        const reviewers = flags["no-reviewers"] ? [] : await Reviewers.list();
-        const named =
-            flags.reviewer == null
-                ? null
-                : Reviewers.named(reviewers, flags.reviewer);
+        // Only read when a flag needs them, so a broken one doesn't stop you reading.
+        const all =
+            flags.all || flags.reviewer != null ? await Reviewers.list() : [];
+        const reviewers =
+            flags.reviewer == null ? all : Reviewers.named(all, flags.reviewer);
 
         await Checkout.sweep(this.config.cacheDir);
         ReviewStore.prune(this.config.dataDir);
@@ -115,21 +99,12 @@ A review unused for 30 days is deleted, unless it has notes you wrote.`;
             );
         }
 
-        const chosen =
-            named ??
-            (flags.all || isEmpty(reviewers)
-                ? reviewers
-                : await this.#pick({
-                      headSha: pullRequest.headSha,
-                      reviewers,
-                      store,
-                  }));
         const problems = await new Review({
             cacheDir: this.config.cacheDir,
             clones: await this.#clones(repo),
             pullRequest,
             repo,
-            reviewers: chosen,
+            reviewers,
             store,
             viewer,
         }).open();
@@ -160,36 +135,6 @@ A review unused for 30 days is deleted, unless it has notes you wrote.`;
             candidates.map((candidate) => Files.isDirectory(candidate))
         );
         return candidates.filter((_, index) => exists[index] === true);
-    }
-
-    #pick(options: PickOptions): Promise<Reviewer[]> {
-        const { headSha, reviewers, store } = options;
-        const reports = store.reports();
-        return this.terminal.answer(
-            this.terminal.prompts.multiselect<Reviewer>({
-                message:
-                    "Which reviewers should look at it? (Space to pick, Enter with none to just read)",
-                options: reviewers.map((reviewer) => {
-                    const reviewed = reports.find(
-                        (report) => report.reviewer === reviewer.name
-                    )?.headSha;
-                    const history =
-                        reviewed == null
-                            ? null
-                            : reviewed === headSha
-                              ? "already reviewed this version"
-                              : "reviewed before the latest commits";
-                    return {
-                        hint: compact([reviewer.description, history]).join(
-                            "; "
-                        ),
-                        label: reviewer.name,
-                        value: reviewer,
-                    };
-                }),
-                required: false,
-            })
-        );
     }
 }
 
