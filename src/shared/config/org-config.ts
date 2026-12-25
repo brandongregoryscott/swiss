@@ -24,8 +24,8 @@ const SETTING_HELP: Record<keyof OrgConfig, string> = {
     name: "The GitHub org or user (required)",
     rootDir: "Repos live at <rootDir>/<repo>, with no org folder",
     scmHost: "The GitHub host",
-    skipArchived: "Skip archived repos",
-    skipForks: "Skip forks",
+    skipArchived: "Don't clone or bump archived repos",
+    skipForks: "Don't clone or bump forks",
 };
 
 class OrgConfigSection {

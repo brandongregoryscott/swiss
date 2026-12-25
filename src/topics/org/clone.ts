@@ -1,4 +1,4 @@
-import { lstat } from "node:fs/promises";
+import { lstat, realpath } from "node:fs/promises";
 import path from "node:path";
 import type { OrgConfig } from "../../shared/config/org-config.js";
 import type { OrgRepo } from "../../shared/git/github.js";
@@ -52,6 +52,52 @@ class OrgClone {
             );
         }
         return { defaultBranch: repo.defaultBranch, repoDir, status: "ready" };
+    }
+
+    // Like open, for any clone under the root directory, whoever owns it. git says what its
+    // default branch is, so this needs no API calls.
+    static async openLocal(
+        name: string,
+        config: OrgConfig
+    ): Promise<OrgCloneState> {
+        const repoDir = path.join(config.rootDir, name);
+        const stats = await lstat(repoDir).catch(nullIfMissing);
+        if (stats == null) {
+            return { repoDir, status: "missing" };
+        }
+        if (!stats.isDirectory()) {
+            return skipped(`${repoDir} exists and is not a directory`);
+        }
+        const root = await Git.repoRoot(repoDir);
+        if (
+            root == null ||
+            (await realpath(root)) !== (await realpath(repoDir))
+        ) {
+            return skipped("not a git repository");
+        }
+        if (!(await Git.hasOrigin(repoDir))) {
+            return skipped("no origin remote");
+        }
+
+        await Git.run(repoDir, "fetch", "--quiet", "--prune", "origin");
+        // Asks origin for its default branch, in case it was never recorded or has since changed.
+        const defaultBranch = await Git.run(
+            repoDir,
+            "remote",
+            "set-head",
+            "origin",
+            "--auto"
+        )
+            .then(() =>
+                Git.run(repoDir, "symbolic-ref", "refs/remotes/origin/HEAD")
+            )
+            .then(
+                (ref) => ref.replace("refs/remotes/origin/", ""),
+                () => null
+            );
+        return defaultBranch == null
+            ? skipped("no default branch on origin")
+            : { defaultBranch, repoDir, status: "ready" };
     }
 }
 

@@ -3,20 +3,24 @@ import { lstat, realpath } from "node:fs/promises";
 import path from "node:path";
 import type { OrgConfig } from "../../shared/config/org-config.js";
 import type { OrgRepo } from "../../shared/git/github.js";
+import type { LocalRepo } from "./local-repos.js";
 import { settle } from "../../shared/errors.js";
 import { Exec } from "../../shared/exec.js";
 import { GIT_ENV, Git } from "../../shared/git/git.js";
 import { Text } from "../../shared/text.js";
 import { OrgClone } from "./clone.js";
 
-type SyncResult =
+type SyncOutcome =
     | { branch: string; commits: number; status: "updated" }
     | { reason: string; status: "error" }
     | { reason: string; status: "skipped" }
     | { status: "cloned" }
     | { status: "up-to-date" };
 
-type SyncStatus = SyncResult["status"];
+// note says when the clone at an org repo's path is of some other repo.
+type SyncResult = { note?: string } & SyncOutcome;
+
+type SyncStatus = SyncOutcome["status"];
 
 type SyncOptions = {
     // Still fetches, so counts and skip reasons are accurate, but stops before cloning or moving a branch.
@@ -32,20 +36,8 @@ const DRY_RUN_LABELS: Partial<Record<SyncStatus, string>> = {
 
 class RepoSync {
     static formatResult(result: SyncResult, options: SyncOptions = {}): string {
-        switch (result.status) {
-            case "error":
-            case "skipped": {
-                return `${result.status}: ${result.reason}`;
-            }
-
-            case "updated": {
-                return `${RepoSync.formatStatus(result.status, options)} ${result.branch} (+${Text.pluralize(result.commits, "commit")})`;
-            }
-
-            default: {
-                return RepoSync.formatStatus(result.status, options);
-            }
-        }
+        const text = formatOutcome(result, options);
+        return result.note == null ? text : `${text} (${result.note})`;
     }
 
     static formatStatus(status: SyncStatus, options: SyncOptions = {}): string {
@@ -55,28 +47,63 @@ class RepoSync {
     }
 
     static async sync(
-        repo: OrgRepo,
+        repo: LocalRepo | OrgRepo,
         config: OrgConfig,
         options: SyncOptions = {}
     ): Promise<SyncResult> {
         return settle(async () => {
-            const clone = await OrgClone.open(repo, config);
+            const clone = await OrgClone.openLocal(repo.name, config);
             switch (clone.status) {
                 case "missing": {
-                    return cloneRepo(repo, clone.repoDir, config, options);
+                    // Only the org's repos can be missing: the others were found on disk.
+                    return "sshUrl" in repo
+                        ? cloneRepo(repo, clone.repoDir, config, options)
+                        : skipped(`${clone.repoDir} no longer exists`);
                 }
                 case "ready": {
-                    return updateRepo(
+                    const result = await updateRepo(
                         clone.repoDir,
                         clone.defaultBranch,
                         options
                     );
+                    if (!("sshUrl" in repo)) {
+                        return result;
+                    }
+                    // The clone is still updated, but the org's repo isn't on disk.
+                    const mismatch = await Git.checkClone(
+                        clone.repoDir,
+                        config.name,
+                        repo.name
+                    );
+                    return mismatch == null
+                        ? result
+                        : {
+                              ...result,
+                              note: `${config.name}/${repo.name} not cloned: ${mismatch}`,
+                          };
                 }
                 case "skipped": {
                     return clone;
                 }
             }
         });
+    }
+}
+
+function formatOutcome(result: SyncResult, options: SyncOptions = {}): string {
+    switch (result.status) {
+        case "error":
+        case "skipped": {
+            return `${result.status}: ${result.reason}`;
+        }
+
+        case "updated": {
+            return `${RepoSync.formatStatus(result.status, options)} ${result.branch} (+${Text.pluralize(result.commits, "commit")})`;
+        }
+
+        default: {
+            return RepoSync.formatStatus(result.status, options);
+        }
     }
 }
 
@@ -97,7 +124,7 @@ async function cloneRepo(
     return { status: "cloned" };
 }
 
-// Fast-forwards the local default branch of a clone OrgClone.open checked and fetched.
+// Fast-forwards the local default branch of a clone OrgClone.openLocal checked and fetched.
 async function updateRepo(
     repoDir: string,
     branch: string,

@@ -97,6 +97,10 @@ class Git {
         );
     }
 
+    static async hasOrigin(repoDir: string): Promise<boolean> {
+        return (await originUrlOf(repoDir)) != null;
+    }
+
     static async listWorktrees(repoDir: string): Promise<Worktree[]> {
         const output = await Git.run(
             repoDir,

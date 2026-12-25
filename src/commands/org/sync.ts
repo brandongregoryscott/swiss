@@ -1,11 +1,14 @@
 import { Flags } from "@oclif/core";
-import { countBy, isEmpty, max } from "lodash-es";
+import { countBy, isEmpty, max, sortBy, unionBy } from "lodash-es";
+import type { OrgRepo } from "../../shared/git/github.js";
 import type { Style } from "../../shared/text.js";
+import type { LocalRepo } from "../../topics/org/local-repos.js";
 import type { SyncStatus } from "../../topics/org/sync.js";
 import { SwissCommand } from "../../shared/command.js";
 import { Concurrency } from "../../shared/concurrency.js";
 import { OrgConfigSection } from "../../shared/config/org-config.js";
 import { Text } from "../../shared/text.js";
+import { LocalRepos } from "../../topics/org/local-repos.js";
 import { OrgRepos } from "../../topics/org/repos.js";
 import { RepoSync } from "../../topics/org/sync.js";
 
@@ -26,9 +29,9 @@ const STATUS_STYLES: Record<SyncStatus, Style> = {
 };
 
 class OrgSync extends SwissCommand {
-    static override description = `Clone any missing repos from a GitHub org or user and fast-forward the default branch of the ones already cloned.
+    static override description = `Clone any missing repos from a GitHub org or user and fast-forward the default branch of every repo cloned in rootDir.
 
-Repos that aren't at <rootDir>/<repo> yet are cloned. For the rest, the local default branch is fast-forwarded to origin whatever branch you have checked out:
+The configured org's repos that aren't at <rootDir>/<repo> yet are cloned. Every clone with an origin remote directly inside rootDir is updated, whoever owns it, apart from ignored ones and hidden directories. For each, the local default branch is fast-forwarded to origin whatever branch you have checked out:
 
   - Not checked out (you're on another branch or a detached HEAD): only the branch ref moves, and your working tree is untouched.
   - Checked out, here or in another worktree: it fast-forwards in place, carrying along uncommitted changes to files upstream didn't touch.
@@ -38,7 +41,7 @@ It never runs git clean, reset or stash, never checks out a different branch, an
 
 With --dry-run, nothing is cloned and no branch moves. Repos are still fetched, which only updates origin/* refs, so the commit counts and skip reasons match what a real run would do.
 
-Repos are listed with the gh CLI, so run \`gh auth login\` for the host first.
+The org's repos are listed with the gh CLI, so run \`gh auth login\` for the host first.
 
 ${OrgConfigSection.HELP}`;
 
@@ -70,9 +73,17 @@ ${OrgConfigSection.HELP}`;
 
         const list = await OrgRepos.list(config);
 
-        const repos = list.selected;
+        // The org's repos, to clone the missing ones, plus everything else already cloned.
+        const repos = sortBy(
+            unionBy<LocalRepo | OrgRepo>(
+                list.selected,
+                await LocalRepos.list(config),
+                (repo) => repo.name.toLowerCase()
+            ),
+            (repo) => repo.name.toLowerCase()
+        );
         if (isEmpty(repos)) {
-            this.log(`No repos to sync in ${config.name}`);
+            this.log(`No repos to sync in ${config.rootDir}`);
             return;
         }
 

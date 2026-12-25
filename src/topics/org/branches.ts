@@ -2,7 +2,7 @@ import { compact, isEmpty } from "lodash-es";
 import path from "node:path";
 import type { OrgConfig } from "../../shared/config/org-config.js";
 import type { Worktree } from "../../shared/git/git.js";
-import type { OrgRepo } from "../../shared/git/github.js";
+import type { LocalRepo } from "./local-repos.js";
 import type { StaleReason } from "./stale-branches.js";
 import { settle, UserError } from "../../shared/errors.js";
 import { Git } from "../../shared/git/git.js";
@@ -49,7 +49,7 @@ type BranchOutcome =
 
 // A repo with branches to delete.
 type RepoCleanup = {
-    repo: OrgRepo;
+    repo: LocalRepo;
     repoDir: string;
     stale: StaleBranch[];
 };
@@ -185,12 +185,12 @@ class BranchCleanup {
     }
 
     static async plan(
-        repo: OrgRepo,
+        repo: LocalRepo,
         config: OrgConfig,
         options: PlanOptions = {}
     ): Promise<BranchPlan> {
         return settle(async (): Promise<BranchPlan> => {
-            const clone = await OrgClone.open(repo, config);
+            const clone = await OrgClone.openLocal(repo.name, config);
             switch (clone.status) {
                 case "missing": {
                     return { status: "missing" };
@@ -260,7 +260,7 @@ class BranchCleanup {
 // Why a branch couldn't be deleted, reported for that branch.
 class BranchError extends UserError {}
 
-// The stale branches of a clone OrgClone.open checked and fetched, and the ones to keep.
+// The stale branches of a clone OrgClone.openLocal checked and fetched, and the ones to keep.
 async function planRepo(
     repoDir: string,
     defaultBranch: string,

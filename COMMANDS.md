@@ -2506,8 +2506,8 @@ DESCRIPTION
   Delete local branches that have been merged into the default branch, removing the worktrees they're checked out in,
   and remove detached worktrees whose work has merged.
 
-  Every cloned repo in the org is fetched with --prune, which only updates origin/* refs. What it finds is listed, and
-  nothing is deleted until you confirm.
+  Every repo cloned directly inside rootDir, whoever owns it, is fetched with --prune, which only updates origin/* refs.
+  What it finds is listed, and nothing is deleted until you confirm.
 
   - Merged means the default branch on origin contains the branch, or contains its changes as different commits, so
   squash and rebase merges count. A branch that got more commits after being squash-merged doesn't.
@@ -2641,8 +2641,8 @@ DESCRIPTION
   ignore         Skip repos matching any of these globs [default: none]
   rootDir        Repos live at <rootDir>/<repo>, with no org folder [default: ~]
   scmHost        The GitHub host [default: github.com]
-  skipArchived   Skip archived repos [default: true]
-  skipForks      Skip forks [default: true]
+  skipArchived   Don't clone or bump archived repos [default: true]
+  skipForks      Don't clone or bump forks [default: true]
 
   Ignore globs match the whole repo name, ignoring case: * matches any run of characters, ? matches one, and {a,b}
   matches either. So "sandbox" only matches a repo named exactly sandbox, and "*sandbox*" matches any name containing
@@ -2654,7 +2654,7 @@ EXAMPLES
 
 ## `swiss org sync`
 
-Clone any missing repos from a GitHub org or user and fast-forward the default branch of the ones already cloned.
+Clone any missing repos from a GitHub org or user and fast-forward the default branch of every repo cloned in rootDir.
 
 ```
 USAGE
@@ -2665,10 +2665,11 @@ FLAGS
       --dry-run              Show what would be cloned or updated without changing anything (repos are still fetched)
 
 DESCRIPTION
-  Clone any missing repos from a GitHub org or user and fast-forward the default branch of the ones already cloned.
+  Clone any missing repos from a GitHub org or user and fast-forward the default branch of every repo cloned in rootDir.
 
-  Repos that aren't at <rootDir>/<repo> yet are cloned. For the rest, the local default branch is fast-forwarded to
-  origin whatever branch you have checked out:
+  The configured org's repos that aren't at <rootDir>/<repo> yet are cloned. Every clone with an origin remote directly
+  inside rootDir is updated, whoever owns it, apart from ignored ones and hidden directories. For each, the local
+  default branch is fast-forwarded to origin whatever branch you have checked out:
 
   - Not checked out (you're on another branch or a detached HEAD): only the branch ref moves, and your working tree is
   untouched.
@@ -2682,7 +2683,7 @@ DESCRIPTION
   With --dry-run, nothing is cloned and no branch moves. Repos are still fetched, which only updates origin/* refs, so
   the commit counts and skip reasons match what a real run would do.
 
-  Repos are listed with the gh CLI, so run `gh auth login` for the host first.
+  The org's repos are listed with the gh CLI, so run `gh auth login` for the host first.
 
   Settings live in the "org" section of ~/.config/swiss/config.json (or $XDG_CONFIG_HOME/swiss/config.json), which is
   plain JSON:
@@ -2692,8 +2693,8 @@ DESCRIPTION
   ignore         Skip repos matching any of these globs [default: none]
   rootDir        Repos live at <rootDir>/<repo>, with no org folder [default: ~]
   scmHost        The GitHub host [default: github.com]
-  skipArchived   Skip archived repos [default: true]
-  skipForks      Skip forks [default: true]
+  skipArchived   Don't clone or bump archived repos [default: true]
+  skipForks      Don't clone or bump forks [default: true]
 
   Ignore globs match the whole repo name, ignoring case: * matches any run of characters, ? matches one, and {a,b}
   matches either. So "sandbox" only matches a repo named exactly sandbox, and "*sandbox*" matches any name containing

@@ -1,6 +1,5 @@
 import { Flags } from "@oclif/core";
 import { fromPairs, isEmpty } from "lodash-es";
-import type { OrgRepo } from "../../shared/git/github.js";
 import type { Consent } from "../../shared/terminal.js";
 import type {
     BranchFlags,
@@ -8,11 +7,12 @@ import type {
     RepoCleanup,
     StaleBranch,
 } from "../../topics/org/branches.js";
+import type { LocalRepo } from "../../topics/org/local-repos.js";
 import { SwissCommand } from "../../shared/command.js";
 import { Concurrency } from "../../shared/concurrency.js";
 import { OrgConfigSection } from "../../shared/config/org-config.js";
 import { BranchCleanup } from "../../topics/org/branches.js";
-import { OrgRepos } from "../../topics/org/repos.js";
+import { LocalRepos } from "../../topics/org/local-repos.js";
 
 type CallbackFlags = { "dry-run": boolean };
 
@@ -23,7 +23,7 @@ class OrgBranches extends SwissCommand {
 
     static override description = `Delete local branches that have been merged into the default branch, removing the worktrees they're checked out in, and remove detached worktrees whose work has merged.
 
-Every cloned repo in the org is fetched with --prune, which only updates origin/* refs. What it finds is listed, and nothing is deleted until you confirm.
+Every repo cloned directly inside rootDir, whoever owns it, is fetched with --prune, which only updates origin/* refs. What it finds is listed, and nothing is deleted until you confirm.
 
   - Merged means the default branch on origin contains the branch, or contains its changes as different commits, so squash and rebase merges count. A branch that got more commits after being squash-merged doesn't.
   - A branch whose upstream was deleted but that doesn't look merged is listed as kept, and only deleted with --gone.
@@ -99,8 +99,7 @@ Uses the same "${OrgConfigSection.NAME}" settings as \`org sync\`; see \`<%= con
             "or --dry-run to only list"
         );
 
-        const list = await OrgRepos.list(config);
-        const repos = list.selected;
+        const repos = await LocalRepos.list(config);
         let cleanups: RepoCleanup[] = [];
         await Concurrency.inOrder(
             repos,
@@ -181,7 +180,11 @@ Uses the same "${OrgConfigSection.NAME}" settings as \`org sync\`; see \`<%= con
     }
 
     // Repos with nothing stale, and ones that aren't cloned, print nothing.
-    #logPlan(repo: OrgRepo, plan: BranchPlan, options: CallbackOptions): void {
+    #logPlan(
+        repo: LocalRepo,
+        plan: BranchPlan,
+        options: CallbackOptions
+    ): void {
         switch (plan.status) {
             case "error": {
                 this.log(

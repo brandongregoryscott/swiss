@@ -401,22 +401,35 @@ describe("RepoSync", () => {
             });
         });
 
-        it("skips a repo whose remote has no default branch", async () => {
-            const repo = createRemote("widget");
-            cloneLocal(repo);
+        it("skips a clone whose remote has no commits", async () => {
+            const remoteDir = path.join(remotesDir, "empty.git");
+            mkdirSync(remoteDir, { recursive: true });
+            git(remoteDir, "init", "--quiet", "--bare");
+            git(rootDir, "clone", "--quiet", remoteDir, "empty");
 
-            const result = await RepoSync.sync(
-                { ...repo, defaultBranch: null },
-                config
-            );
+            const result = await RepoSync.sync({ name: "empty" }, config);
 
             expect(result).toEqual({
-                reason: "remote has no default branch",
+                reason: "no default branch on origin",
                 status: "skipped",
             });
         });
 
-        it("skips a directory whose origin is a different repo", async () => {
+        it("updates a clone from outside the org", async () => {
+            const repo = createRemote("widget");
+            cloneLocal(repo);
+            pushUpstream(repo, 1);
+
+            const result = await RepoSync.sync({ name: "widget" }, config);
+
+            expect(result).toEqual({
+                branch: "main",
+                commits: 1,
+                status: "updated",
+            });
+        });
+
+        it("updates another repo at an org repo's path, and says so", async () => {
             const repo = createRemote("widget");
             const other = createRemote("gadget");
             git(rootDir, "clone", "--quiet", other.sshUrl, "widget");
@@ -424,9 +437,24 @@ describe("RepoSync", () => {
             const result = await RepoSync.sync(repo, config);
 
             expect(result).toEqual({
-                reason: `origin is ${other.sshUrl}, not acme/widget`,
-                status: "skipped",
+                note: `acme/widget not cloned: origin is ${other.sshUrl}, not acme/widget`,
+                status: "up-to-date",
             });
+        });
+
+        it("follows a default branch renamed on origin", async () => {
+            const repo = createRemote("widget");
+            const localDir = cloneLocal(repo);
+            git(repo.sshUrl, "branch", "-m", "main", "trunk");
+            git(localDir, "fetch", "--quiet");
+            git(localDir, "branch", "--quiet", "trunk", "origin/trunk");
+
+            const result = await RepoSync.sync(repo, config);
+
+            expect(result).toEqual({ status: "up-to-date" });
+            expect(
+                git(localDir, "symbolic-ref", "refs/remotes/origin/HEAD")
+            ).toBe("refs/remotes/origin/trunk");
         });
 
         it("skips a directory that is not a git repository", async () => {
