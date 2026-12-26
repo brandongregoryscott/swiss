@@ -5,11 +5,14 @@ import type {
     ReviewReport,
     UnplacedComment,
 } from "../dist/topics/hunk/review-store.js";
+import type { ClusterControls } from "./clusters.tsx";
 import { Notes } from "../dist/topics/hunk/notes.js";
 import { ReviewStore } from "../dist/topics/hunk/review-store.js";
 import { HunkSession } from "../dist/topics/hunk/session.js";
 import { registerAskReviewers } from "./ask-reviewers.tsx";
+import { registerClusters } from "./clusters.tsx";
 import { registerFixNotes } from "./fix-notes.tsx";
+import { registerHeldNotes } from "./held-notes.tsx";
 import { registerPick } from "./pick.tsx";
 import { registerResolveThread } from "./resolve-thread.tsx";
 import { registerSubmitReview } from "./submit-review.tsx";
@@ -74,7 +77,10 @@ export default function swissReview(hunk: HunkExtensionAPI) {
 
     hunk.configureSession({ viewPreferences: "transient" });
     store.savePid(process.pid);
-    registerViewedFiles(hunk, store);
+    const files = registerViewedFiles(hunk, store);
+    const clusters =
+        files == null ? null : registerClusters(hunk, store, files);
+    registerHeldNotes(hunk, store);
     const pick = registerPick(hunk);
     registerAskReviewers(hunk, store, pick, PANE);
     registerSubmitReview(hunk, store, pick);
@@ -100,7 +106,9 @@ export default function swissReview(hunk: HunkExtensionAPI) {
     });
 
     hunk.registerPane({
-        component: (props) => <ReviewPane {...props} store={store} />,
+        component: (props) => (
+            <ReviewPane {...props} clusters={clusters} store={store} />
+        ),
         defaultOpen: store.reports().length > 0 || store.notes().length > 0,
         id: PANE,
         placement: "left",
@@ -133,11 +141,15 @@ export default function swissReview(hunk: HunkExtensionAPI) {
 
 function ReviewPane({
     actions,
+    clusters,
     files,
     selectedFileId,
     store,
     theme,
-}: ExtensionPaneProps & { store: ReviewStore }) {
+}: ExtensionPaneProps & {
+    clusters: ClusterControls | null;
+    store: ReviewStore;
+}) {
     useVersion(store);
     const rows = rowsOf(store.reports(), store.notes());
 
@@ -151,9 +163,18 @@ function ReviewPane({
                         <text
                             content={row.text}
                             onMouseDown={
-                                file == null
+                                row.path == null
                                     ? undefined
-                                    : () => actions.selectFile(file.id)
+                                    : () => {
+                                          if (file == null) {
+                                              clusters?.open(
+                                                  row.path!,
+                                                  actions.notify
+                                              );
+                                          } else {
+                                              actions.selectFile(file.id);
+                                          }
+                                      }
                             }
                             style={{
                                 fg: theme[isSelected ? "accent" : row.tone],
@@ -216,6 +237,16 @@ function reportRows(report: ReviewReport): Row[] {
         ...(summary == null
             ? []
             : [{ indent: 2, text: summary, tone: "text" as const }]),
+        ...(fileClusters.length === 0
+            ? []
+            : [
+                  blank(),
+                  {
+                      indent: 2,
+                      text: "Press o to read these one at a time",
+                      tone: "muted" as const,
+                  },
+              ]),
         ...fileClusters.flatMap(({ files, label, reason }) => [
             blank(),
             { indent: 2, text: label, tone: "accent" as const },

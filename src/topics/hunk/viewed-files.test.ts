@@ -64,6 +64,29 @@ describe("ViewedFiles", () => {
         expect(viewed.get("a.ts")!.checked).toEqual([false, true]);
     });
 
+    it("lists and moves through only a cluster's files, in its order", () => {
+        const viewed = open([
+            file("a.ts", ONE),
+            file("b/c.ts", ONE),
+            file("d.ts", ONE),
+        ]);
+        const visible = new Set(["a.ts", "b/c.ts", "d.ts"]);
+
+        viewed.focus(["d.ts", "a.ts"]);
+
+        expect(viewed.ordered.map(({ file: { path } }) => path)).toEqual([
+            "d.ts",
+            "a.ts",
+        ]);
+        expect(viewed.next("d.ts", visible)!.file.path).toBe("a.ts");
+        expect(viewed.next("a.ts", visible)!.file.path).toBe("d.ts");
+        expect(viewed.count).toBe(3);
+
+        viewed.focus(null);
+
+        expect(viewed.ordered).toHaveLength(3);
+    });
+
     it("marks the file once every hunk is marked", () => {
         const viewed = open([file("a.ts", ONE + TWO)]);
 

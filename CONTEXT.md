@@ -85,6 +85,14 @@ _Avoid_: stale note, orphan
 What one reviewer had to say besides its notes: its summary, how it grouped the files, and comments on files the diff doesn't show. The side pane shows it.
 _Avoid_: result, findings
 
+**Cluster**:
+Files a reviewer grouped to be read together, with a label and a reason. You can read a review one cluster at a time, with the other files hidden. Files it left out go in a last cluster of their own.
+_Avoid_: group, section
+
+**Held note**:
+A reviewer's comment that isn't on the diff yet, because its file isn't showing. It's added once the file is.
+_Avoid_: pending note
+
 **Fix agent**:
 A Claude Code session that fixes the notes you send it, in a checkout of the pull request's branch. swiss opens a new one, or you paste the notes into one that's already running. It replies to the notes, and leaves its changes uncommitted for you. You can talk to it, and it carries on after the review closes.
 _Avoid_: reviewer, which only reads

@@ -18,7 +18,7 @@
 // DAMAGES OR OTHER LIABILITY, WHETHER IN AN ACTION OF CONTRACT, TORT OR OTHERWISE, ARISING FROM,
 // OUT OF OR IN CONNECTION WITH THE SOFTWARE OR THE USE OR OTHER DEALINGS IN THE SOFTWARE.
 
-import { groupBy, isEmpty, last, partition } from "lodash-es";
+import { groupBy, isEmpty, last, partition, sortBy } from "lodash-es";
 import { createHash } from "node:crypto";
 import type { FileViewedState } from "../../shared/git/github.js";
 import type { ViewedMark, ViewedState } from "./review-store.js";
@@ -84,6 +84,7 @@ class ViewedFiles {
     readonly #history: ViewedStep[] = [];
     readonly #marks: Map<string, ViewedMark>;
     readonly #pending: Map<string, boolean>;
+    #order: null | readonly string[] = null;
 
     constructor(options: ViewedFilesOptions) {
         const { files, headSha, state } = options;
@@ -120,6 +121,10 @@ class ViewedFiles {
     // In the order the pane lists them, so moving between files follows what's on screen.
     get ordered(): ViewedFile[] {
         return this.sections().flatMap(({ files }) => files);
+    }
+
+    get paths(): string[] {
+        return [...this.#files.values()].map(({ file }) => file.path);
     }
 
     get viewedCount(): number {
@@ -164,8 +169,25 @@ class ViewedFiles {
         return dimmed.length > MAX_DIMMED_LINES ? [] : dimmed;
     }
 
+    // Lists only the files at paths, in that order, until it's given null. Counts and marks still
+    // cover every file.
+    focus(paths: null | readonly string[]): void {
+        this.#order = paths;
+    }
+
     get(id: null | string): undefined | ViewedFile {
         return id == null ? undefined : this.#files.get(id);
+    }
+
+    has(file: Pick<DiffFile, "id" | "patch" | "path">): boolean {
+        const known = this.#files.get(file.id)?.file;
+        return known?.path === file.path && known.patch === file.patch;
+    }
+
+    isViewed(path: string): boolean {
+        return [...this.#files.values()].some(
+            ({ file, isViewed }) => file.path === path && isViewed
+        );
     }
 
     // The nearest file you haven't viewed before or after id, wrapping around.
@@ -218,7 +240,21 @@ class ViewedFiles {
         return pushes;
     }
 
-    sections(): Array<{ files: ViewedFile[]; title: string }> {
+    sections(): Array<{ files: ViewedFile[]; title: null | string }> {
+        const order = this.#order;
+        if (order != null) {
+            const files = [...this.#files.values()].filter(({ file }) =>
+                order.includes(file.path)
+            );
+            return [
+                {
+                    files: sortBy(files, ({ file }) =>
+                        order.indexOf(file.path)
+                    ),
+                    title: null,
+                },
+            ];
+        }
         const [changed, unchanged] = partition(
             [...this.#files.values()],
             "isChanged"

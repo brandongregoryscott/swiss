@@ -115,6 +115,32 @@ describe("Notes.apply to a resolved thread", () => {
     });
 });
 
+describe("Notes.hold", () => {
+    const held = Notes.hold([
+        {
+            author: "style",
+            details: null,
+            location: { line: 2, side: "new" },
+            path: "app.ts",
+            summary: "Hm",
+        },
+    ]);
+
+    it("waits for the note's file to be showing", () => {
+        expect(Notes.held(held, new Set(["other.ts"]))).toEqual([]);
+        expect(Notes.held(held, new Set(["app.ts"]))).toEqual(held);
+    });
+
+    it("stops waiting once the note is in Hunk, or the review is opened again", () => {
+        const showing = new Set(["app.ts"]);
+        const keys = new Set(held.map(({ key }) => key));
+
+        expect(Notes.held(Notes.release(held, keys), showing)).toEqual([]);
+        expect(Notes.held(Notes.detach(held), showing)).toEqual([]);
+        expect(Notes.shown(Notes.detach(held))).toHaveLength(1);
+    });
+});
+
 describe("Notes.carry", () => {
     it("moves a note with its line", () => {
         const after = patchOf([

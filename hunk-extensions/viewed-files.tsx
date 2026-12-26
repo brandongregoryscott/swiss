@@ -6,6 +6,7 @@ import type {
     ExtensionStatusLineControls,
     HunkExtensionAPI,
 } from "hunkdiff/extension";
+import type { ClusterFocus } from "../dist/topics/hunk/clusters.js";
 import type { ReviewStore } from "../dist/topics/hunk/review-store.js";
 import type { ViewedFile } from "../dist/topics/hunk/viewed-files.js";
 import type { ViewedModel } from "./viewed-files-pane.tsx";
@@ -20,15 +21,25 @@ type Target = {
     visibleIds: Set<string>;
 };
 
+// What reviewing by cluster needs from the files pane.
+export type FilesControls = {
+    focus: (cluster: ClusterFocus | null) => void;
+    isViewed: (path: string) => boolean;
+    // Every file in the review, whether or not it's showing.
+    paths: () => string[];
+    // Selects a file, or the first one listed that you haven't viewed.
+    select: (navigation: Target["navigation"], path: null | string) => void;
+};
+
 const HIGHLIGHTER = "viewed";
 
 export function registerViewedFiles(
     hunk: HunkExtensionAPI,
     store: ReviewStore
-) {
+): FilesControls | null {
     const reviewed = store.reviewed();
     if (reviewed == null) {
-        return;
+        return null;
     }
     const listeners = new Set<() => void>();
     let hasLoaded = false;
@@ -54,6 +65,7 @@ export function registerViewedFiles(
               });
 
     const model: ViewedModel = {
+        cluster: null,
         expanded: new Set(),
         isShowingViewed: false,
         subscribe: (listener) => {
@@ -108,6 +120,22 @@ export function registerViewedFiles(
                 },
             ],
         });
+        const { cluster } = model;
+        if (cluster == null) {
+            statusLine?.clear("cluster");
+        } else {
+            statusLine?.set({
+                alignment: "right",
+                id: "cluster",
+                priority: 11,
+                spans: [
+                    {
+                        text: `Cluster ${cluster.index + 1}/${cluster.total}`,
+                        tone: "accent",
+                    },
+                ],
+            });
+        }
         version++;
         for (const listener of listeners) {
             listener();
@@ -147,6 +175,7 @@ export function registerViewedFiles(
     async function toggle(target: Target, id: string, index: null | number) {
         // Marking a file moves it out of its section, so find what follows it first.
         const next = viewed.next(id, target.visibleIds);
+        const wasViewed = viewed.get(id)?.isViewed === true;
         viewed.toggle(id, index);
         const current = viewed.get(id);
         if (current != null && target.selectedFileId === id) {
@@ -156,7 +185,21 @@ export function registerViewedFiles(
                 select(target, current, index);
             }
         }
+        if (current?.isViewed === true && !wasViewed) {
+            sayIfClusterDone(target);
+        }
         await save();
+    }
+
+    function sayIfClusterDone({ notify }: Target) {
+        const { cluster } = model;
+        if (cluster?.cluster.files.every((path) => viewed.isViewed(path))) {
+            notify(
+                cluster.index + 1 === cluster.total
+                    ? "You've viewed the last cluster. Press o to show every file"
+                    : "You've viewed this cluster. Press ) for the next one"
+            );
+        }
     }
 
     async function toggleSelected(
@@ -207,7 +250,16 @@ export function registerViewedFiles(
         notify = context.notify;
         statusLine = context.statusLine;
         highlights = undefined;
+        // Moving between clusters loads some of the same files again.
+        if (
+            viewed.count > 0 &&
+            changeset.files.every((file) => viewed.has(file))
+        ) {
+            publish();
+            return;
+        }
         viewed = viewedFiles(changeset.files);
+        viewed.focus(model.cluster?.cluster.files ?? null);
         publish();
         const first = viewed.ordered.find(({ isViewed }) => !isViewed);
         if (!hasLoaded && viewed.hasMarks && first != null) {
@@ -215,6 +267,13 @@ export function registerViewedFiles(
         }
         hasLoaded = true;
         await sync?.request(viewed);
+    });
+
+    // Picks up what you've viewed on GitHub since, except when only the cluster changed.
+    hunk.on("session_reload", async ({ reason }) => {
+        if (reason !== "extension") {
+            await sync?.request(viewed);
+        }
     });
 
     hunk.registerCommand(
@@ -256,6 +315,26 @@ export function registerViewedFiles(
             await save();
         }
     );
+
+    return {
+        focus: (cluster) => {
+            model.cluster = cluster;
+            viewed.focus(cluster?.cluster.files ?? null);
+            publish();
+        },
+        isViewed: (path) => viewed.isViewed(path),
+        paths: () => viewed.paths,
+        select: (navigation, path) => {
+            const { ordered } = viewed;
+            const next =
+                ordered.find(({ file }) => file.path === path) ??
+                ordered.find(({ isViewed }) => !isViewed) ??
+                ordered[0];
+            if (next != null) {
+                select({ navigation }, next);
+            }
+        },
+    };
 }
 
 function select(

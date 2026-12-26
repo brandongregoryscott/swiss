@@ -129,8 +129,17 @@ class ReviewStore {
         rmSync(path.join(this.directory, "pid"), { force: true });
     }
 
+    clearReady(): void {
+        rmSync(path.join(this.directory, "ready"), { force: true });
+    }
+
     files(): FilePatch[] {
         return this.#readList("files.json");
+    }
+
+    // Whether the diff has been read and saved notes put back, which both need every file showing.
+    isReady(): boolean {
+        return readIfExists(path.join(this.directory, "ready")) != null;
     }
 
     lastUsed(): number {
@@ -138,6 +147,10 @@ class ReviewStore {
             modifiedAt(this.directory),
             modifiedAt(path.join(this.directory, "pid"))
         );
+    }
+
+    markReady(): void {
+        this.#write("ready", "");
     }
 
     notes(): Note[] {

@@ -1,7 +1,7 @@
 import { compact, isEmpty } from "lodash-es";
+import type { PlacedComment } from "./notes.js";
 import type { FilePatch, Position, Side } from "./patch.js";
 import type { UnplacedComment } from "./review-store.js";
-import type { SessionComment } from "./session.js";
 import { Patch } from "./patch.js";
 
 type ReviewComment = {
@@ -13,7 +13,7 @@ type ReviewComment = {
 };
 
 type PlacedComments = {
-    placed: SessionComment[];
+    placed: PlacedComment[];
     unplaced: UnplacedComment[];
 };
 
@@ -23,7 +23,7 @@ class ReviewComments {
         comments: ReviewComment[],
         files: FilePatch[]
     ): PlacedComments {
-        const placed: SessionComment[] = [];
+        const placed: PlacedComment[] = [];
         const unplaced: UnplacedComment[] = [];
         for (const comment of comments) {
             const path = comment.file.replace(/^\.\//, "");

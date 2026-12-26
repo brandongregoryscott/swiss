@@ -66,6 +66,7 @@ describe("Review.open", () => {
         closeHunk();
 
         expect(await opened).toEqual([]);
+        expect(store.isReady()).toBe(true);
         expect(add).toHaveBeenNthCalledWith(1, [
             expect.objectContaining({
                 author: "style",
@@ -99,8 +100,10 @@ describe("Review.open", () => {
         closeHunk();
 
         expect(await opened).toEqual(["security failed: Out of credit"]);
-        expect(add).toHaveBeenCalledWith([
-            expect.objectContaining({ author: "style", summary: "Hm" }),
+        // Held for the extension to add, since its file may not be showing.
+        expect(add).not.toHaveBeenCalled();
+        expect(store.notes()).toMatchObject([
+            { author: "style", isHeld: true, line: 1, summary: "Hm" },
         ]);
         expect(remove).toHaveBeenCalledOnce();
     });

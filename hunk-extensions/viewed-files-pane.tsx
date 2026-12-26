@@ -2,10 +2,13 @@
 import type { ScrollBoxRenderable } from "@opentui/core";
 import type { ExtensionPaneProps } from "hunkdiff/extension";
 import { useEffect, useMemo, useRef, useSyncExternalStore } from "react";
+import type { ClusterFocus } from "../dist/topics/hunk/clusters.js";
 import type { DiffHunk, ViewedFile } from "../dist/topics/hunk/viewed-files.js";
 import { ViewedFiles } from "../dist/topics/hunk/viewed-files.js";
 
 type ViewedModel = {
+    // The cluster being read, when it isn't every file.
+    cluster: ClusterFocus | null;
     isShowingViewed: boolean;
     subscribe: (listener: () => void) => () => void;
     toggle: (props: ExtensionPaneProps, id: string, hunk?: number) => void;
@@ -33,19 +36,25 @@ const HINTS = [
     ["toggle-shown", "show all"],
 ] as const;
 
+const CLUSTER_HINTS = [["next-cluster", "next cluster"]] as const;
+
 export function ViewedFilesPane({
     model,
     ...pane
 }: ExtensionPaneProps & { model: ViewedModel }) {
     const version = useSyncExternalStore(model.subscribe, model.version);
     const { files, selectedFileId, selectedHunkIndex, theme, width } = pane;
-    const { viewed } = model;
+    const { cluster, viewed } = model;
     const scroll = useRef<ScrollBoxRenderable | null>(null);
     const lines = useMemo(
         () => linesOf(model, new Set(files.map(({ id }) => id))),
         [files, model, version]
     );
-    const isDone = viewed.count > 0 && viewed.viewedCount === viewed.count;
+    const count = cluster?.cluster.files.length ?? viewed.count;
+    const viewedCount =
+        cluster?.cluster.files.filter((path) => viewed.isViewed(path)).length ??
+        viewed.viewedCount;
+    const isDone = count > 0 && viewedCount === count;
 
     useEffect(() => {
         if (selectedFileId == null) {
@@ -70,6 +79,7 @@ export function ViewedFilesPane({
             flexDirection="column"
             height="100%"
             width="100%">
+            {cluster != null && <ClusterHeader focus={cluster} pane={pane} />}
             <box flexDirection="row" height={1} flexShrink={0}>
                 <text
                     content={
@@ -79,7 +89,7 @@ export function ViewedFilesPane({
                 />
                 <box flexGrow={1} />
                 <text
-                    content={`${viewed.viewedCount}/${viewed.count} `}
+                    content={`${viewedCount}/${count} `}
                     fg={isDone ? theme.badgeAdded : theme.accent}
                 />
             </box>
@@ -94,7 +104,9 @@ export function ViewedFilesPane({
                     <text
                         content={
                             isDone
-                                ? " ✓ You've viewed every file"
+                                ? cluster == null
+                                    ? " ✓ You've viewed every file"
+                                    : " ✓ You've viewed this cluster"
                                 : " No files left here to view"
                         }
                         fg={isDone ? theme.badgeAdded : theme.muted}
@@ -114,6 +126,35 @@ export function ViewedFilesPane({
                 fg={theme.muted}
                 flexShrink={0}
                 height={1}
+            />
+        </box>
+    );
+}
+
+function ClusterHeader({
+    focus,
+    pane,
+}: {
+    focus: ClusterFocus;
+    pane: ExtensionPaneProps;
+}) {
+    const { cluster, index, total } = focus;
+    const { theme } = pane;
+    return (
+        <box
+            flexDirection="column"
+            flexShrink={0}
+            paddingBottom={1}
+            paddingLeft={1}
+            paddingRight={1}
+            width="100%">
+            <text
+                content={`Cluster ${index + 1} of ${total} · ${cluster.label}`}
+                style={{ fg: theme.accent, wrapMode: "word" }}
+            />
+            <text
+                content={cluster.reason}
+                style={{ fg: theme.muted, wrapMode: "word" }}
             />
         </box>
     );
@@ -275,7 +316,7 @@ function linesOf(model: ViewedModel, visibleIds: Set<string>): Line[] {
         }))
         .filter(({ files }) => files.length > 0);
     return sections.flatMap(({ files, title }): Line[] => [
-        ...(sections.length === 1 && !files[0]!.isChanged
+        ...(title == null || (sections.length === 1 && !files[0]!.isChanged)
             ? []
             : [{ kind: "heading" as const, title }]),
         ...files.flatMap((viewed, index): Line[] => {
@@ -303,14 +344,16 @@ function linesOf(model: ViewedModel, visibleIds: Set<string>): Line[] {
 }
 
 function hints(pane: ExtensionPaneProps, model: ViewedModel): string {
-    return HINTS.flatMap(([command, label]) => {
-        const key = pane.keybindings.getKeys(`swiss-review.${command}`)[0];
-        const text =
-            command === "toggle-shown" && model.isShowingViewed
-                ? "hide viewed"
-                : label;
-        return key == null ? [] : [`${key} ${text}`];
-    }).join(" · ");
+    return [...(model.cluster == null ? [] : CLUSTER_HINTS), ...HINTS]
+        .flatMap(([command, label]) => {
+            const key = pane.keybindings.getKeys(`swiss-review.${command}`)[0];
+            const text =
+                command === "toggle-shown" && model.isShowingViewed
+                    ? "hide viewed"
+                    : label;
+            return key == null ? [] : [`${key} ${text}`];
+        })
+        .join(" · ");
 }
 
 function keyOf(line: Line): string {

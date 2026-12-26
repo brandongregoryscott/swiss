@@ -34,6 +34,8 @@ Press A to pick reviewers to run. Each one's comments appear as it finishes. Qui
 
 Reviewers are prompts in ~/reviewer-agents, listed by \`<%= config.bin %> hunk reviewers\`. They run in Claude Code, reading a temporary checkout of the pull request that's removed when you quit. A reviewer set up to can edit the description and labels of a pull request you opened.
 
+When a reviewer groups the files into clusters, press o to read them one cluster at a time, with only that cluster's files showing. Press ) for the next cluster and ( for the previous one, and o again to show every file. It starts at the first cluster with a file you haven't viewed. Comments on files that aren't showing appear when their files do.
+
 Press x to mark a file as viewed, or h for one hunk. Viewed files stay in sync with GitHub, and a file that changes after you viewed it is listed first when you come back. Press S to submit a review: you pick which notes to post, with reviewers' notes left out until you add them. Notes are only posted when you do that.
 
 Press C to resolve a note and its replies, or W to resolve them as won't fix. Either key reopens them. They collapse to one short note, and the side pane keeps the full text. Reviewers are told, and resolved notes aren't offered for posting or fixing. This only happens here, not on GitHub.

@@ -75,6 +75,7 @@ class Review {
         store.saveReviewed(this.#reviewed());
         store.updateNotes(Notes.detach);
         store.clearPid();
+        store.clearReady();
         store.stopReports();
         store.takeRequestedReviewers();
         this.#markRunning(reviewers);
@@ -147,7 +148,9 @@ class Review {
             result.comments,
             files
         );
-        await session.add(placed);
+        // The extension puts them in Hunk. A comment can only be added while its file is showing, and
+        // only the extension knows which are.
+        store.updateNotes((notes) => [...notes, ...Notes.hold(placed)]);
         this.#report(reviewer, {
             fileClusters: result.fileClusters ?? [],
             headSha: this.#headSha(),
@@ -459,6 +462,7 @@ class Review {
         const session = await this.#connect();
         const files = await session.files();
         await this.#restore(session, files);
+        this.#options.store.markReady();
         return { files, session };
     }
 }

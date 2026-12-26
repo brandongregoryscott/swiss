@@ -110,7 +110,7 @@ class Fix {
                 .join("\n"),
             sessionId == null || !notes.some(hasSessionNote)
                 ? null
-                : `After each comment with a reply ID, tell me what you did in the review I have open, by running:\n\nhunk session comment add ${sessionId} --reply-to <reply ID> --author "${Notes.FIXER}" --summary "<one sentence>"\n\nIf one fails, I've resolved that comment or closed the review, so don't try it again.`,
+                : `After each comment with a reply ID, tell me what you did in the review I have open, by running:\n\nhunk session comment add ${sessionId} --reply-to <reply ID> --author "${Notes.FIXER}" --summary "<one sentence>"\n\nIf one fails, I've resolved that comment, hidden its file or closed the review, so don't try it again.`,
             ...notes.map((note, index) =>
                 section(note, index + 1, {
                     patch: files.find(({ path: file }) => file === note.path)

@@ -20,6 +20,8 @@ type Note = {
     author: string;
     createdAt: string;
     details: null | string;
+    // A reviewer's comment that hasn't been put in Hunk yet, since that needs its file to be showing.
+    isHeld?: boolean;
     key: string;
     line: number;
     parentKey: null | string;
@@ -58,6 +60,14 @@ type ChangedNote = {
 type ShownNote = {
     author: string;
     details: null | string;
+    summary: string;
+};
+
+type PlacedComment = {
+    author: string;
+    details: null | string;
+    location: Position;
+    path: string;
     summary: string;
 };
 
@@ -183,11 +193,43 @@ class Notes {
     }
 
     static detach(notes: Note[]): Note[] {
-        return notes.map((note) => ({ ...note, sessionNoteId: null }));
+        // A held note goes back in with the rest.
+        return notes.map(({ isHeld: _, ...note }) => ({
+            ...note,
+            sessionNoteId: null,
+        }));
     }
 
     static hasReplies(notes: Note[], note: Note): boolean {
         return !isEmpty(Notes.replies(notes, note));
+    }
+
+    // The held notes that can go in Hunk now.
+    static held(notes: Note[], showing: ReadonlySet<string>): Note[] {
+        return Notes.shown(notes).filter(
+            ({ isHeld, path }) =>
+                isHeld === true && path != null && showing.has(path)
+        );
+    }
+
+    // Reviewers' comments as notes, for Hunk to show once their files are.
+    static hold(comments: PlacedComment[]): Note[] {
+        const createdAt = new Date().toISOString();
+        return comments.map(({ author, details, location, path, summary }) => ({
+            author,
+            createdAt,
+            details,
+            isHeld: true,
+            key: randomUUID(),
+            line: location.line,
+            parentKey: null,
+            path,
+            sessionNoteId: null,
+            side: location.side,
+            source: "agent",
+            status: "placed",
+            summary,
+        }));
     }
 
     static isResolved(notes: Note[], note: Note): boolean {
@@ -209,6 +251,17 @@ class Notes {
     // Notes in threads that aren't resolved.
     static open(notes: Note[]): Note[] {
         return notes.filter((note) => !Notes.isResolved(notes, note));
+    }
+
+    // Marks held notes as put in Hunk.
+    static release(notes: Note[], keys: ReadonlySet<string>): Note[] {
+        return notes.map((note) => {
+            if (!keys.has(note.key)) {
+                return note;
+            }
+            const { isHeld: _, ...released } = note;
+            return released;
+        });
     }
 
     static replies(notes: Note[], note: Note): Note[] {
@@ -362,5 +415,5 @@ function sameText(
     return (left ?? "").trim() === (right ?? "").trim();
 }
 
-export type { ChangedNote, Note, NoteChange, Outcome };
+export type { ChangedNote, Note, NoteChange, Outcome, PlacedComment };
 export { Notes };
