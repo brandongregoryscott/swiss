@@ -91,6 +91,29 @@ describe("ReviewTargets.resolve", () => {
         expect(GitHub.findPullRequest).toHaveBeenCalledOnce();
     });
 
+    it("compares a stacked branch with the one below it", async () => {
+        git("checkout", "--quiet", "-b", "below");
+        const below = commit("Below");
+        git("checkout", "--quiet", "-b", "above");
+        const above = commit("Above");
+        git("checkout", "--quiet", "below");
+        commit("Below, later");
+
+        const { target } = await resolve("above", false, "below");
+
+        expect(target).toMatchObject({
+            branch: { base: "below", baseSha: below, headSha: above },
+        });
+        expect(target).toHaveProperty(
+            "branch.log",
+            expect.not.stringContaining("Below")
+        );
+        expect(GitHub.findPullRequest).not.toHaveBeenCalled();
+        await expect(resolve("above", false, "missing")).rejects.toThrow(
+            "no branch or commit"
+        );
+    });
+
     it("finds a branch that's only on origin", async () => {
         git("checkout", "--quiet", "-b", "widget");
         const head = commit("Add widget");
@@ -125,8 +148,12 @@ function git(...args: string[]): string {
     }).trim();
 }
 
-function resolve(text: string | undefined, isLocal = false) {
-    return ReviewTargets.resolve({ cwd: clone, isLocal, text });
+function resolve(
+    text: string | undefined,
+    isLocal = false,
+    base: null | string = null
+) {
+    return ReviewTargets.resolve({ base, cwd: clone, isLocal, text });
 }
 
 function stubPullRequest(headSha: string) {

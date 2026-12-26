@@ -48,7 +48,7 @@
 - [`swiss gen uuid`](#swiss-gen-uuid)
 - [`swiss git squash MESSAGE... [--from BRANCH]`](#swiss-git-squash-message---from-branch)
 - [`swiss help [COMMAND]`](#swiss-help-command)
-- [`swiss hunk [TARGET] [-a | -r <value>...] [-l]`](#swiss-hunk-target--a---r-value--l)
+- [`swiss hunk [TARGET] [-a | -r <value>...] [-b <value>] [-l]`](#swiss-hunk-target--a---r-value--b-value--l)
 - [`swiss hunk reviewers`](#swiss-hunk-reviewers)
 - [`swiss jq FILTER [FILE]`](#swiss-jq-filter-file)
 - [`swiss jq count-by ARRAY FIELD [FILE]`](#swiss-jq-count-by-array-field-file)
@@ -1703,19 +1703,20 @@ DESCRIPTION
   Display help for swiss.
 ```
 
-## `swiss hunk [TARGET] [-a | -r <value>...] [-l]`
+## `swiss hunk [TARGET] [-a | -r <value>...] [-b <value>] [-l]`
 
 Review a pull request or branch in Hunk, with comments from reviewers if you ask for them.
 
 ```
 USAGE
-  $ swiss hunk [TARGET] [-a | -r <value>...] [-l]
+  $ swiss hunk [TARGET] [-a | -r <value>...] [-b <value>] [-l]
 
 ARGUMENTS
   [TARGET]  A branch, or a pull request's number, URL or owner/repo#number; the current branch by default
 
 FLAGS
   -a, --all                  Start every reviewer as it opens
+  -b, --base=<value>         Review the branch in your clone, compared with this branch or commit
   -l, --local                Review the branch in your clone, even if it has a pull request
   -r, --reviewer=<value>...  Start this reviewer as it opens; repeat it for more
 
@@ -1725,6 +1726,9 @@ DESCRIPTION
   A branch opens its pull request if it has one. Otherwise, or with --local, it's reviewed from your clone: its commits
   since it split from origin's default branch, not uncommitted changes. Everything below works the same there, except
   that nothing is posted to or synced with GitHub. Its notes are saved separately from its pull request's.
+
+  For a stacked branch, --base compares it with the branch below instead, so you only see its own commits. That's always
+  reviewed from your clone, with its own saved notes.
 
   Press A to pick reviewers to run. Each one's comments appear as it finishes. Quitting stops any still running. Your
   notes and theirs are saved as they're added, so running this again picks the review back up. After new commits, notes
@@ -1762,6 +1766,10 @@ EXAMPLES
   Review a branch's commits before pushing them
 
     $ swiss hunk my-branch --local
+
+  Review one branch of a stack
+
+    $ swiss hunk my-branch --base branch-below
 
   Start two reviewers as it opens, on a pull request in any repo
 

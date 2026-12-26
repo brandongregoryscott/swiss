@@ -17,10 +17,12 @@ type LocalBranch = {
 
 // Branches reviewed from a clone, without a pull request.
 class LocalBranches {
-    // Null when the clone has no such branch.
+    // Null when the clone has no such branch. Compared with origin's default branch unless it's
+    // given another base, like the branch below it in a stack.
     static async find(
         clone: string,
-        branch: string
+        branch: string,
+        from: null | string = null
     ): Promise<LocalBranch | null> {
         const headSha =
             (await LocalBranches.head(clone, branch)) ??
@@ -28,7 +30,10 @@ class LocalBranches {
         if (headSha == null) {
             return null;
         }
-        const base = await baseOf(clone);
+        const base =
+            from == null
+                ? await defaultBase(clone)
+                : await namedBase(clone, from);
         const baseSha = await Git.mergeBase(clone, base, headSha);
         if (baseSha == null) {
             throw new UserError(`${branch} shares no history with ${base}`);
@@ -66,7 +71,7 @@ class LocalBranches {
 }
 
 // Prefers origin's copy, so commits on a local main that aren't pushed can be reviewed too.
-async function baseOf(clone: string): Promise<string> {
+async function defaultBase(clone: string): Promise<string> {
     const originHead = await Git.runWith(
         clone,
         { okExitCodes: [1] },
@@ -90,6 +95,18 @@ async function baseOf(clone: string): Promise<string> {
     throw new UserError(
         "This clone has no main or master branch, and origin doesn't name a default"
     );
+}
+
+async function namedBase(clone: string, name: string): Promise<string> {
+    if ((await LocalBranches.head(clone, name)) != null) {
+        return name;
+    }
+    for (const candidate of [`origin/${name}`, name]) {
+        if ((await shaOf(clone, candidate)) != null) {
+            return candidate;
+        }
+    }
+    throw new UserError(`There's no branch or commit called ${name} here`);
 }
 
 async function shaOf(clone: string, ref: string): Promise<null | string> {

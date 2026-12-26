@@ -23,6 +23,8 @@ type ResolvedTarget = {
 };
 
 type ResolveOptions = {
+    // What to compare the branch with. Null for its pull request, or origin's default branch.
+    base: null | string;
     cwd: string;
     // Review the branch in the clone, even if it has a pull request.
     isLocal: boolean;
@@ -31,7 +33,9 @@ type ResolveOptions = {
 
 class ReviewTargets {
     static async resolve(options: ResolveOptions): Promise<ResolvedTarget> {
-        const { cwd, isLocal, text } = options;
+        const { base, cwd, text } = options;
+        // A pull request already has a base.
+        const isLocal = options.isLocal || base != null;
         const ref =
             isLocal || text == null ? null : PullRequestRefs.parse(text);
         if (ref?.number != null) {
@@ -64,7 +68,7 @@ class ReviewTargets {
             };
         }
 
-        const local = await LocalBranches.find(root, branch);
+        const local = await LocalBranches.find(root, branch, base);
         if (local == null) {
             throw new UserError(
                 isLocal

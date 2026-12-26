@@ -64,6 +64,22 @@ describe("ReviewStore", () => {
     });
 });
 
+describe("ReviewStore.forBranch", () => {
+    it("keeps similar names and different bases apart", () => {
+        const root = mkdtempSync(path.join(tmpdir(), "swiss-hunk-"));
+        const repo = { host: "github.com", name: "app", owner: "acme" };
+        const directories = [
+            ReviewStore.forBranch(root, repo, "fix/a"),
+            ReviewStore.forBranch(root, repo, "fix-a"),
+            ReviewStore.forBranch(root, repo, "fix/a", "below"),
+            ReviewStore.forPullRequest(root, repo, 7),
+        ].map(({ directory }) => directory);
+        rmSync(root, { force: true, recursive: true });
+
+        expect(new Set(directories).size).toBe(4);
+    });
+});
+
 describe("ReviewStore.prune", () => {
     it("deletes a review unused for 30 days", () => {
         store.updateNotes(() => [note("agent")]);

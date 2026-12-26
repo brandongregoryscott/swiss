@@ -87,10 +87,16 @@ class ReviewStore {
     static forBranch(
         dataDir: string,
         repo: GitHubRepo,
-        branch: string
+        branch: string,
+        base: null | string = null
     ): ReviewStore {
-        // Encoded so fix/a and fix-a don't share one.
-        return openStore(dataDir, repo, ["branch", encodeURIComponent(branch)]);
+        // Encoded so fix/a and fix-a don't share one. Each base has its own, since a narrower diff
+        // would drop reviewers' notes on the rest.
+        return openStore(dataDir, repo, [
+            "branch",
+            encodeURIComponent(branch),
+            ...(base == null ? [] : ["base", encodeURIComponent(base)]),
+        ]);
     }
 
     static forPullRequest(

@@ -28,6 +28,8 @@ class Hunk extends SwissCommand {
 
 A branch opens its pull request if it has one. Otherwise, or with --local, it's reviewed from your clone: its commits since it split from origin's default branch, not uncommitted changes. Everything below works the same there, except that nothing is posted to or synced with GitHub. Its notes are saved separately from its pull request's.
 
+For a stacked branch, --base compares it with the branch below instead, so you only see its own commits. That's always reviewed from your clone, with its own saved notes.
+
 Press A to pick reviewers to run. Each one's comments appear as it finishes. Quitting stops any still running. Your notes and theirs are saved as they're added, so running this again picks the review back up. After new commits, notes move with their code: a reviewer's note is dropped when its code is gone, and yours is listed in the side pane instead.
 
 Reviewers are prompts in ~/reviewer-agents, listed by \`<%= config.bin %> hunk reviewers\`. They run in Claude Code, reading a temporary checkout of the pull request that's removed when you quit. A reviewer set up to can edit the description and labels of a pull request you opened.
@@ -53,6 +55,11 @@ A review unused for 30 days is deleted, unless it has notes you wrote.`;
         },
         {
             command:
+                "<%= config.bin %> <%= command.id %> my-branch --base branch-below",
+            description: "Review one branch of a stack",
+        },
+        {
+            command:
                 "<%= config.bin %> <%= command.id %> https://github.com/acme/app/pull/123 -r style -r security",
             description:
                 "Start two reviewers as it opens, on a pull request in any repo",
@@ -64,6 +71,11 @@ A review unused for 30 days is deleted, unless it has notes you wrote.`;
             char: "a",
             description: "Start every reviewer as it opens",
             exclusive: ["reviewer"],
+        }),
+        base: Flags.string({
+            char: "b",
+            description:
+                "Review the branch in your clone, compared with this branch or commit",
         }),
         local: Flags.boolean({
             char: "l",
@@ -77,7 +89,8 @@ A review unused for 30 days is deleted, unless it has notes you wrote.`;
         }),
     };
 
-    static override usage = "hunk [TARGET] [-a | -r <value>...] [-l]";
+    static override usage =
+        "hunk [TARGET] [-a | -r <value>...] [-b <value>] [-l]";
 
     async run(): Promise<void> {
         const { args, flags } = await this.parse(Hunk);
@@ -90,6 +103,7 @@ A review unused for 30 days is deleted, unless it has notes you wrote.`;
             flags.reviewer == null ? all : Reviewers.named(all, flags.reviewer);
 
         const { notice, repo, target } = await ReviewTargets.resolve({
+            base: flags.base ?? null,
             cwd: process.cwd(),
             isLocal: flags.local,
             text: args.target,
@@ -100,7 +114,12 @@ A review unused for 30 days is deleted, unless it has notes you wrote.`;
         const { dataDir } = this.config;
         const store =
             target.kind === "branch"
-                ? ReviewStore.forBranch(dataDir, repo, target.branch.branch)
+                ? ReviewStore.forBranch(
+                      dataDir,
+                      repo,
+                      target.branch.branch,
+                      flags.base
+                  )
                 : ReviewStore.forPullRequest(
                       dataDir,
                       repo,
