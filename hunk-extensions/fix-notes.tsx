@@ -53,15 +53,15 @@ async function fix(
     store: ReviewStore,
     pick: Pick
 ) {
-    const pullRequest = store.pullRequest();
-    if (pullRequest == null || !hasCandidates(context, store)) {
+    const reviewed = store.reviewed();
+    if (reviewed == null || !hasCandidates(context, store)) {
         return;
     }
     const { notify } = context;
-    // Before picking notes, so a pull request that can't be fixed here says so right away.
-    const clone = await FixWorktrees.findClone(pullRequest);
+    // Before picking notes, so a branch that can't be fixed here says so right away.
+    const clone = await FixWorktrees.findClone(reviewed);
     const worktree = await FixWorktrees.find(
-        pullRequest,
+        reviewed,
         clone,
         store.worktreesDirectory
     );
@@ -83,7 +83,7 @@ async function fix(
     await Fix.start({
         clone,
         notes,
-        pullRequest,
+        reviewed,
         sessionId: session?.id ?? null,
         store,
         worktree,
@@ -99,13 +99,13 @@ async function copy(
     store: ReviewStore,
     pick: Pick
 ) {
-    const pullRequest = store.pullRequest();
-    if (pullRequest == null || !hasCandidates(context, store)) {
+    const reviewed = store.reviewed();
+    if (reviewed == null || !hasCandidates(context, store)) {
         return;
     }
     const notes = await pickNotes(context, store, pick, {
         confirm: "copy",
-        subtitle: `To paste into an agent that has ${pullRequest.branch} checked out`,
+        subtitle: `To paste into an agent that has ${reviewed.branch} checked out`,
         title: "Copy for a running agent",
     });
     if (notes == null) {
@@ -114,7 +114,7 @@ async function copy(
     const session = await HunkSession.find(process.pid);
     await Fix.copy({
         notes,
-        pullRequest,
+        reviewed,
         sessionId: session?.id ?? null,
         store,
     });

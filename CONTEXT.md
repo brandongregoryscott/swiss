@@ -58,8 +58,11 @@ _Avoid_: origin, upstream
 
 ### hunk
 
+**Local branch**:
+A branch reviewed from your clone, without a pull request: its commits since it split from origin's default branch. Nothing is posted to GitHub or synced with it. Its review is separate from its pull request's.
+
 **Review**:
-One pull request opened in Hunk with `swiss hunk`, and everything saved about it: the notes, each reviewer's report, and the diff they were made on. Opening the pull request again picks the same review back up.
+One pull request or local branch opened in Hunk with `swiss hunk`, and everything saved about it: the notes, each reviewer's report, and the diff they were made on. Opening it again picks the same review back up.
 _Avoid_: session, which is Hunk's word for one open window
 
 **Reviewer**:

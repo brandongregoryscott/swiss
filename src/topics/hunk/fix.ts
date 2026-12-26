@@ -3,7 +3,7 @@ import { writeFile } from "node:fs/promises";
 import path from "node:path";
 import type { FixWorktree } from "./fix-worktree.js";
 import type { Note } from "./notes.js";
-import type { ReviewedPullRequest } from "./review-store.js";
+import type { ReviewedBranch } from "./review-store.js";
 import { Clipboard } from "../../shared/clipboard.js";
 import { Exec } from "../../shared/exec.js";
 import { FixWorktrees } from "./fix-worktree.js";
@@ -14,7 +14,7 @@ import { ReviewStore } from "./review-store.js";
 type FixOptions = {
     clone: string;
     notes: Note[];
-    pullRequest: ReviewedPullRequest;
+    reviewed: ReviewedBranch;
     sessionId: null | string;
     store: ReviewStore;
     worktree: FixWorktree;
@@ -83,15 +83,16 @@ class Fix {
     }
 
     static prompt(options: PromptOptions): string {
-        const { notes, pullRequest, sessionId, store, worktree } = options;
-        const { branch, number, repo, title } = pullRequest;
+        const { notes, reviewed, sessionId, store, worktree } = options;
+        const { branch, number, repo, title } = reviewed;
+        const name = `${repo.owner}/${repo.name}`;
         const saved = store.notes();
         const files = store.files();
         return compact([
-            `Fix the review comments below on ${repo.owner}/${repo.name}#${number}, "${title}". ${
+            `Fix the review comments below on ${number == null ? `a branch of ${name}` : `${name}#${number}, "${title}"`}. ${
                 worktree == null
-                    ? `They're on its branch, ${branch}. If that isn't what's checked out here, tell me before changing anything.`
-                    : `Its branch, ${worktree.branch}, is checked out here.`
+                    ? `They're on ${number == null ? "" : "its branch, "}${branch}. If that isn't what's checked out here, tell me before changing anything.`
+                    : `${number == null ? worktree.branch : `Its branch, ${worktree.branch},`} is checked out here.`
             }`,
             [
                 "- Fix only what the comments ask for. If one is wrong, unclear or needs a decision, leave the code alone and say why.",
@@ -132,9 +133,9 @@ exec "\${SHELL:-/bin/zsh}" -l
 
     // Opens Claude Code in a new terminal window, leaving Hunk where it is.
     static async start(options: FixOptions): Promise<void> {
-        const { clone, notes, pullRequest, store, worktree } = options;
+        const { clone, notes, reviewed, store, worktree } = options;
         if (worktree.isNew) {
-            await FixWorktrees.create(pullRequest, worktree, clone);
+            await FixWorktrees.create(reviewed, worktree, clone);
         }
         const promptFile = path.join(store.directory, "fix.md");
         const script = path.join(store.directory, "fix.command");
@@ -143,7 +144,7 @@ exec "\${SHELL:-/bin/zsh}" -l
             script,
             Fix.script({
                 directory: worktree.directory,
-                name: `Fix #${pullRequest.number}`,
+                name: `Fix ${reviewed.number == null ? reviewed.branch : `#${reviewed.number}`}`,
                 path: process.env.PATH ?? "",
                 promptFile,
             }),

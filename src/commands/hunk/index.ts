@@ -8,24 +8,25 @@ import { OrgConfigSection } from "../../shared/config/org-config.js";
 import { UserError } from "../../shared/errors.js";
 import { Files } from "../../shared/files.js";
 import { Git } from "../../shared/git/git.js";
-import { GitHub } from "../../shared/git/github.js";
 import { Checkout } from "../../topics/hunk/checkout.js";
-import { PullRequestRefs } from "../../topics/hunk/pull-request-ref.js";
 import { ReviewStore } from "../../topics/hunk/review-store.js";
 import { Review } from "../../topics/hunk/review.js";
 import { Reviewers } from "../../topics/hunk/reviewers.js";
+import { ReviewTargets } from "../../topics/hunk/target.js";
 
 class Hunk extends SwissCommand {
     static override args = {
-        pullRequest: Args.string({
+        target: Args.string({
             description:
-                "The pull request's number, URL or owner/repo#number; the current branch's by default",
+                "A branch, or a pull request's number, URL or owner/repo#number; the current branch by default",
         }),
     };
 
     static override cancelled = "Nothing opened";
 
-    static override description = `Review a pull request in Hunk, with comments from reviewers if you ask for them.
+    static override description = `Review a pull request or branch in Hunk, with comments from reviewers if you ask for them.
+
+A branch opens its pull request if it has one. Otherwise, or with --local, it's reviewed from your clone: its commits since it split from origin's default branch, not uncommitted changes. Everything below works the same there, except that nothing is posted to or synced with GitHub. Its notes are saved separately from its pull request's.
 
 Press A to pick reviewers to run. Each one's comments appear as it finishes. Quitting stops any still running. Your notes and theirs are saved as they're added, so running this again picks the review back up. After new commits, notes move with their code: a reviewer's note is dropped when its code is gone, and yours is listed in the side pane instead.
 
@@ -47,6 +48,10 @@ A review unused for 30 days is deleted, unless it has notes you wrote.`;
             description: "Open a pull request in this repo",
         },
         {
+            command: "<%= config.bin %> <%= command.id %> my-branch --local",
+            description: "Review a branch's commits before pushing them",
+        },
+        {
             command:
                 "<%= config.bin %> <%= command.id %> https://github.com/acme/app/pull/123 -r style -r security",
             description:
@@ -60,6 +65,11 @@ A review unused for 30 days is deleted, unless it has notes you wrote.`;
             description: "Start every reviewer as it opens",
             exclusive: ["reviewer"],
         }),
+        local: Flags.boolean({
+            char: "l",
+            description:
+                "Review the branch in your clone, even if it has a pull request",
+        }),
         reviewer: Flags.string({
             char: "r",
             description: "Start this reviewer as it opens; repeat it for more",
@@ -67,49 +77,57 @@ A review unused for 30 days is deleted, unless it has notes you wrote.`;
         }),
     };
 
-    static override usage = "hunk [PULLREQUEST] [-a | -r <value>...]";
+    static override usage = "hunk [TARGET] [-a | -r <value>...] [-l]";
 
     async run(): Promise<void> {
         const { args, flags } = await this.parse(Hunk);
         this.terminal.requireInteractive();
 
-        const { number, repo } = await PullRequestRefs.resolve(
-            args.pullRequest,
-            process.cwd()
-        );
         // Only read when a flag needs them, so a broken one doesn't stop you reading.
         const all =
             flags.all || flags.reviewer != null ? await Reviewers.list() : [];
         const reviewers =
             flags.reviewer == null ? all : Reviewers.named(all, flags.reviewer);
 
+        const { notice, repo, target } = await ReviewTargets.resolve({
+            cwd: process.cwd(),
+            isLocal: flags.local,
+            text: args.target,
+        });
+
         await Checkout.sweep(this.config.cacheDir);
         ReviewStore.prune(this.config.dataDir);
-        const store = ReviewStore.forPullRequest(
-            this.config.dataDir,
-            repo,
-            number
-        );
-        const [pullRequest, viewer, isOpen] = await Promise.all([
-            GitHub.pullRequestDetails(repo, number),
-            GitHub.viewer(repo.host),
-            Review.isOpen(store),
-        ]);
-        if (isOpen) {
+        const { dataDir } = this.config;
+        const store =
+            target.kind === "branch"
+                ? ReviewStore.forBranch(dataDir, repo, target.branch.branch)
+                : ReviewStore.forPullRequest(
+                      dataDir,
+                      repo,
+                      target.pullRequest.number
+                  );
+        if (await Review.isOpen(store)) {
+            const name =
+                target.kind === "branch"
+                    ? target.branch.branch
+                    : `#${target.pullRequest.number}`;
             throw new UserError(
-                `#${number} is already open in Hunk in another terminal`
+                `${name} is already open in Hunk in another terminal`
             );
         }
 
         const problems = await new Review({
             cacheDir: this.config.cacheDir,
             clones: await this.#clones(repo),
-            pullRequest,
             repo,
             reviewers,
             store,
-            viewer,
+            target,
         }).open();
+        // Once Hunk closes, since it would cover this up.
+        if (notice != null) {
+            this.warn(notice);
+        }
         for (const problem of problems) {
             this.warn(problem);
         }

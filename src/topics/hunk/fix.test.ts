@@ -130,6 +130,24 @@ describe("Fix.prompt", () => {
         );
     });
 
+    it("names the branch when there's no pull request", () => {
+        const picked = note({});
+        store.updateNotes(() => [picked]);
+        const options = {
+            notes: [picked],
+            reviewed: { ...PULL_REQUEST, number: null, title: null },
+            sessionId: null,
+            store,
+        };
+
+        expect(Fix.prompt({ ...options, worktree: WORKTREE })).toContain(
+            "on a branch of acme/app. widget is checked out here."
+        );
+        expect(Fix.prompt({ ...options, worktree: null })).toContain(
+            "on a branch of acme/app. They're on widget."
+        );
+    });
+
     it("says when a line is one that was removed", () => {
         const removed = note({ side: "old" });
         store.updateNotes(() => [removed]);
@@ -262,7 +280,7 @@ function note(fields: Partial<Note>): Note {
 function copyNotes(notes: Note[]): Promise<void> {
     return Fix.copy({
         notes,
-        pullRequest: PULL_REQUEST,
+        reviewed: PULL_REQUEST,
         sessionId: "session-1",
         store,
     });
@@ -271,7 +289,7 @@ function copyNotes(notes: Note[]): Promise<void> {
 function promptFor(notes: Note[], sessionId: null | string): string {
     return Fix.prompt({
         notes,
-        pullRequest: PULL_REQUEST,
+        reviewed: PULL_REQUEST,
         sessionId,
         store,
         worktree: WORKTREE,
@@ -282,7 +300,7 @@ function start(notes: Note[]): Promise<void> {
     return Fix.start({
         clone: "/app",
         notes,
-        pullRequest: PULL_REQUEST,
+        reviewed: PULL_REQUEST,
         sessionId: null,
         store,
         worktree: WORKTREE,

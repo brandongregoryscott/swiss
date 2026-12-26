@@ -157,6 +157,52 @@ describe("Review.open", () => {
         vi.unstubAllEnvs();
     });
 
+    it("reviews a local branch without GitHub", async () => {
+        const remove = stubCheckout();
+        const apply = stubEdit();
+
+        const opened = new Review({
+            cacheDir: dataDir,
+            clones: [],
+            repo: REPO,
+            reviewers: [reviewer("risk")],
+            store,
+            target: {
+                branch: {
+                    base: "origin/main",
+                    baseSha: "aaa",
+                    branch: "widget",
+                    changedFiles: 0,
+                    headSha: "bbb",
+                    log: "bbb Add widget",
+                },
+                kind: "branch",
+            },
+        }).open();
+        await vi.waitFor(() =>
+            expect(store.reports()).toMatchObject([
+                { headSha: "bbb", status: "done" },
+            ])
+        );
+        closeHunk();
+
+        expect(await opened).toEqual([]);
+        expect(Exec.interactive).toHaveBeenCalledWith(
+            "hunk",
+            expect.arrayContaining(["diff", "aaa", "bbb"]),
+            expect.anything()
+        );
+        expect(Checkout.create).toHaveBeenCalledWith(
+            expect.objectContaining({ sha: "bbb" })
+        );
+        expect(store.pullRequest()).toBeNull();
+        expect(store.reviewed()).toMatchObject({ branch: "widget" });
+        expect(GitHub.token).not.toHaveBeenCalled();
+        expect(GitHub.listLabels).not.toHaveBeenCalled();
+        expect(apply).not.toHaveBeenCalled();
+        expect(remove).toHaveBeenCalledOnce();
+    });
+
     it("edits the viewer's own pull request", async () => {
         stubCheckout();
         const apply = stubEdit();
@@ -208,20 +254,23 @@ function review(reviewers: Reviewer[], viewer = "ada"): Review {
     return new Review({
         cacheDir: dataDir,
         clones: [],
-        pullRequest: {
-            author: "ada",
-            body: "",
-            checks: [],
-            comments: [],
-            headSha: "abc123",
-            labels: [],
-            number: 7,
-            state: "OPEN",
-        } as Partial<PullRequestDetails> as PullRequestDetails,
         repo: REPO,
         reviewers,
         store,
-        viewer,
+        target: {
+            kind: "pullRequest",
+            pullRequest: {
+                author: "ada",
+                body: "",
+                checks: [],
+                comments: [],
+                headSha: "abc123",
+                labels: [],
+                number: 7,
+                state: "OPEN",
+            } as Partial<PullRequestDetails> as PullRequestDetails,
+            viewer,
+        },
     });
 }
 

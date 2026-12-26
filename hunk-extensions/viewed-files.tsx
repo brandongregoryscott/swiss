@@ -26,8 +26,8 @@ export function registerViewedFiles(
     hunk: HunkExtensionAPI,
     store: ReviewStore
 ) {
-    const pullRequest = store.pullRequest();
-    if (pullRequest == null) {
+    const reviewed = store.reviewed();
+    if (reviewed == null) {
         return;
     }
     const listeners = new Set<() => void>();
@@ -39,15 +39,19 @@ export function registerViewedFiles(
     let version = 0;
     let viewed = viewedFiles([]);
 
-    const sync = new ViewedSync({
-        onChange: () => {
-            repaint();
-            publish();
-        },
-        onProblem: (message) => notify(message, "warning"),
-        pullRequest,
-        store,
-    });
+    const pullRequest = store.pullRequest();
+    const sync =
+        pullRequest == null
+            ? null
+            : new ViewedSync({
+                  onChange: () => {
+                      repaint();
+                      publish();
+                  },
+                  onProblem: (message) => notify(message, "warning"),
+                  pullRequest,
+                  store,
+              });
 
     const model: ViewedModel = {
         expanded: new Set(),
@@ -86,7 +90,7 @@ export function registerViewedFiles(
     ): ViewedFiles {
         return new ViewedFiles({
             files,
-            headSha: pullRequest!.headSha,
+            headSha: reviewed!.headSha,
             state: store.viewed(),
         });
     }
@@ -137,7 +141,7 @@ export function registerViewedFiles(
         store.saveViewed(viewed.state());
         repaint();
         publish();
-        await sync.request(viewed);
+        await sync?.request(viewed);
     }
 
     async function toggle(target: Target, id: string, index: null | number) {
@@ -210,7 +214,7 @@ export function registerViewedFiles(
             select({ navigation: context.navigation }, first);
         }
         hasLoaded = true;
-        await sync.request(viewed);
+        await sync?.request(viewed);
     });
 
     hunk.registerCommand(

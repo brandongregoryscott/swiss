@@ -34,6 +34,30 @@ describe("ReviewPrompt.build", () => {
         expect(result).not.toContain("your_previous_comments");
     });
 
+    it("gives a local branch's commits instead of a pull request", () => {
+        const result = ReviewPrompt.build(
+            subject({
+                target: {
+                    branch: {
+                        base: "origin/main",
+                        baseSha: "aaa",
+                        branch: "widget",
+                        changedFiles: 0,
+                        headSha: "bbb",
+                        log: "bbb Add widget",
+                    },
+                    kind: "branch",
+                },
+            })
+        );
+
+        expect(result).toContain("Review the branch widget");
+        expect(result).toContain("at commit bbb");
+        expect(result).toContain("Commits:\nbbb Add widget");
+        expect(result).not.toContain("<pull_request>");
+        expect(result).not.toContain("<discussion>");
+    });
+
     it("numbers the reviewer's previous comments and marks dismissed and resolved ones", () => {
         const result = ReviewPrompt.build(
             subject({
@@ -110,7 +134,11 @@ function subject(
         labels: [],
         notes: [],
         previous: [],
-        pullRequest: PULL_REQUEST,
+        target: {
+            kind: "pullRequest",
+            pullRequest: PULL_REQUEST,
+            viewer: "ada",
+        },
         ...fields,
     };
 }

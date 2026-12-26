@@ -66,7 +66,7 @@ async function ask(
         notify("Every reviewer is already running");
         return;
     }
-    const headSha = store.pullRequest()?.headSha;
+    const headSha = store.reviewed()?.headSha;
     const picked = await pick(context, {
         candidates,
         confirm: "run",

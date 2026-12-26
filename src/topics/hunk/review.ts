@@ -1,15 +1,17 @@
 import { isEmpty } from "lodash-es";
 import path from "node:path";
 import { setTimeout } from "node:timers/promises";
-import type {
-    GitHubRepo,
-    PullRequestDetails,
-} from "../../shared/git/github.js";
+import type { GitHubRepo } from "../../shared/git/github.js";
 import type { Note } from "./notes.js";
 import type { FilePatch } from "./patch.js";
-import type { ReviewedPullRequest, ReviewReport } from "./review-store.js";
+import type {
+    ReviewedBranch,
+    ReviewedPullRequest,
+    ReviewReport,
+} from "./review-store.js";
 import type { ReviewResult } from "./reviewer-run.js";
 import type { Reviewer } from "./reviewers.js";
+import type { ReviewTarget } from "./target.js";
 import { isExternalFailure, UserError } from "../../shared/errors.js";
 import { Exec } from "../../shared/exec.js";
 import { GitHub } from "../../shared/git/github.js";
@@ -28,11 +30,10 @@ import { ViewedSync } from "./viewed-sync.js";
 type ReviewOptions = {
     cacheDir: string;
     clones: string[];
-    pullRequest: PullRequestDetails;
     repo: GitHubRepo;
     reviewers: Reviewer[];
     store: ReviewStore;
-    viewer: string;
+    target: ReviewTarget;
 };
 
 type SessionContext = {
@@ -70,19 +71,8 @@ class Review {
     }
 
     async open(): Promise<string[]> {
-        const { clones, pullRequest, repo, reviewers, store, viewer } =
-            this.#options;
-        const reviewed = {
-            branch: pullRequest.headRefName,
-            clones,
-            headSha: pullRequest.headSha,
-            isFork: pullRequest.isFork,
-            isYours: pullRequest.author === viewer,
-            number: pullRequest.number,
-            repo,
-            title: pullRequest.title,
-        };
-        store.savePullRequest(reviewed);
+        const { repo, reviewers, store, target } = this.#options;
+        store.saveReviewed(this.#reviewed());
         store.updateNotes(Notes.detach);
         store.clearPid();
         store.stopReports();
@@ -92,7 +82,10 @@ class Review {
         for (const signal of STOP_SIGNALS) {
             process.once(signal, stop);
         }
-        const token = await GitHub.token(repo.host);
+        const token =
+            target.kind === "branch"
+                ? undefined
+                : await GitHub.token(repo.host);
         const reviewing = this.#run(reviewers);
         reviewing.catch(() => this.#stop.abort());
         try {
@@ -101,18 +94,27 @@ class Review {
                 [
                     "--extension",
                     EXTENSION,
-                    "gh",
-                    "pr",
-                    String(pullRequest.number),
-                    "--repo",
-                    `${repo.host}/${repo.owner}/${repo.name}`,
-                    "--no-watch",
-                    "--",
+                    ...(target.kind === "branch"
+                        ? [
+                              "diff",
+                              target.branch.baseSha,
+                              target.branch.headSha,
+                              "--no-watch",
+                          ]
+                        : [
+                              "gh",
+                              "pr",
+                              String(target.pullRequest.number),
+                              "--repo",
+                              `${repo.host}/${repo.owner}/${repo.name}`,
+                              "--no-watch",
+                              "--",
+                          ]),
                     "--agent-notes",
                 ],
                 {
                     env: {
-                        GH_TOKEN: token,
+                        ...(token == null ? {} : { GH_TOKEN: token }),
                         [ReviewStore.ENVIRONMENT_VARIABLE]: store.directory,
                     },
                     signal: this.#stop.signal,
@@ -124,7 +126,10 @@ class Review {
             for (const signal of STOP_SIGNALS) {
                 process.off(signal, stop);
             }
-            await this.#flushViewed(reviewed);
+            const pullRequest = store.pullRequest();
+            if (pullRequest != null) {
+                await this.#flushViewed(pullRequest);
+            }
         }
         return this.#problems;
     }
@@ -135,7 +140,7 @@ class Review {
         previous: Note[],
         context: RunContext
     ): Promise<void> {
-        const { pullRequest, store } = this.#options;
+        const { store } = this.#options;
         const { files, session } = context;
         const { placed, unplaced } = ReviewComments.place(
             reviewer.name,
@@ -145,7 +150,7 @@ class Review {
         await session.add(placed);
         this.#report(reviewer, {
             fileClusters: result.fileClusters ?? [],
-            headSha: pullRequest.headSha,
+            headSha: this.#headSha(),
             status: "done",
             summary: result.summary,
             unplaced,
@@ -167,18 +172,22 @@ class Review {
     }
 
     #canEdit(reviewer: Reviewer): boolean {
-        const { pullRequest, viewer } = this.#options;
-        return reviewer.editsPullRequest && pullRequest.author === viewer;
+        const { target } = this.#options;
+        return (
+            reviewer.editsPullRequest &&
+            target.kind === "pullRequest" &&
+            target.pullRequest.author === target.viewer
+        );
     }
 
     // Shared by every reviewer, and only made once one runs.
     #checkOut(): Promise<Checkout> {
-        const { cacheDir, clones, pullRequest, repo } = this.#options;
+        const { cacheDir, clones, repo } = this.#options;
         this.#checkout ??= Checkout.create({
             cacheDir,
             clones,
             repo,
-            sha: pullRequest.headSha,
+            sha: this.#headSha(),
             signal: this.#stop.signal,
         }).catch((error: unknown) => {
             // So the next reviewer asked for tries again.
@@ -238,6 +247,13 @@ class Review {
         }
     }
 
+    #headSha(): string {
+        const { target } = this.#options;
+        return target.kind === "branch"
+            ? target.branch.headSha
+            : target.pullRequest.headSha;
+    }
+
     #markRunning(reviewers: Array<Pick<Reviewer, "name">>): void {
         for (const reviewer of reviewers) {
             this.#running.add(reviewer.name);
@@ -260,6 +276,33 @@ class Review {
         );
         store.saveFiles(files);
         await Threads.add(session, { notes, shown: Notes.shown(notes) });
+    }
+
+    #reviewed(): ReviewedBranch | ReviewedPullRequest {
+        const { clones, repo, target } = this.#options;
+        if (target.kind === "branch") {
+            const { branch, headSha } = target.branch;
+            return {
+                branch,
+                clones,
+                headSha,
+                isFork: false,
+                number: null,
+                repo,
+                title: null,
+            };
+        }
+        const { pullRequest, viewer } = target;
+        return {
+            branch: pullRequest.headRefName,
+            clones,
+            headSha: pullRequest.headSha,
+            isFork: pullRequest.isFork,
+            isYours: pullRequest.author === viewer,
+            number: pullRequest.number,
+            repo,
+            title: pullRequest.title,
+        };
     }
 
     // Runs the reviewers named up front, then any asked for from Hunk until it closes.
@@ -327,7 +370,7 @@ class Review {
     }
 
     async #runReviewer(reviewer: Reviewer, context: RunContext): Promise<void> {
-        const { pullRequest, repo, store, viewer } = this.#options;
+        const { repo, store, target } = this.#options;
         const notes = store.notes();
         const previous = notes.filter(
             ({ author, parentKey, source, status }) =>
@@ -343,7 +386,7 @@ class Review {
             labels: context.labels,
             notes,
             previous,
-            pullRequest,
+            target,
         };
         const result = await ReviewerRun.start({
             directory: context.checkout.directory,
@@ -353,14 +396,18 @@ class Review {
             signal: this.#stop.signal,
         });
         await this.#addComments(reviewer, result, previous, context);
-        if (result.pullRequestEdit != null && subject.editsPullRequest) {
+        if (
+            result.pullRequestEdit != null &&
+            subject.editsPullRequest &&
+            target.kind === "pullRequest"
+        ) {
             try {
                 await PullRequestEdits.apply({
                     edit: result.pullRequestEdit,
                     labels: context.labels,
-                    pullRequest,
+                    pullRequest: target.pullRequest,
                     repo,
-                    viewer,
+                    viewer: target.viewer,
                 });
             } catch (error) {
                 if (!(error instanceof UserError)) {

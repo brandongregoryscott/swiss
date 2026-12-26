@@ -52,10 +52,13 @@ async function submit(
     pick: Pick
 ) {
     const pullRequest = store.pullRequest();
+    const { dialogs, notify } = context;
     if (pullRequest == null) {
+        notify(
+            "This branch is being reviewed without a pull request, so there's nowhere to post"
+        );
         return;
     }
-    const { dialogs, notify } = context;
     const candidates = Submission.candidates(store.notes());
     const notes = await pick(context, {
         candidates,

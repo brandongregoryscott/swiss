@@ -37,19 +37,25 @@ type ReviewReport = {
     unplaced: UnplacedComment[];
 };
 
-// The pull request as it was when the review was opened.
-type ReviewedPullRequest = {
+// What's being reviewed, as it was when the review was opened.
+type ReviewedBranch = {
     branch: string;
     // Directories that may be clones of the repo.
     clones: string[];
     headSha: string;
     // Its branch is in another repo.
     isFork: boolean;
+    // Null when it's reviewed from a clone, without a pull request.
+    number: null | number;
+    repo: GitHubRepo;
+    title: null | string;
+};
+
+type ReviewedPullRequest = {
     isYours: boolean;
     number: number;
-    repo: GitHubRepo;
     title: string;
-};
+} & ReviewedBranch;
 
 type ViewedMark = {
     hash: string;
@@ -78,19 +84,21 @@ class ReviewStore {
         this.directory = directory;
     }
 
+    static forBranch(
+        dataDir: string,
+        repo: GitHubRepo,
+        branch: string
+    ): ReviewStore {
+        // Encoded so fix/a and fix-a don't share one.
+        return openStore(dataDir, repo, ["branch", encodeURIComponent(branch)]);
+    }
+
     static forPullRequest(
         dataDir: string,
         repo: GitHubRepo,
         number: number
     ): ReviewStore {
-        const name = [repo.host, repo.owner, repo.name, number]
-            .join("__")
-            .toLowerCase();
-        const store = new ReviewStore(
-            path.join(reviewsDirectory(dataDir), name)
-        );
-        mkdirSync(store.directory, { mode: 0o700, recursive: true });
-        return store;
+        return openStore(dataDir, repo, [String(number)]);
     }
 
     static prune(dataDir: string, now = Date.now()): void {
@@ -135,11 +143,12 @@ class ReviewStore {
         return text == null ? null : Number(text);
     }
 
+    // Null when there's no pull request, so nothing on GitHub to post to or sync with.
     pullRequest(): null | ReviewedPullRequest {
-        const text = readIfExists(
-            path.join(this.directory, "pull-request.json")
-        );
-        return text == null ? null : (JSON.parse(text) as ReviewedPullRequest);
+        const reviewed = this.reviewed();
+        return reviewed?.number == null
+            ? null
+            : (reviewed as ReviewedPullRequest);
     }
 
     reports(): ReviewReport[] {
@@ -159,6 +168,13 @@ class ReviewStore {
         );
     }
 
+    reviewed(): null | ReviewedBranch {
+        const text = readIfExists(
+            path.join(this.directory, "pull-request.json")
+        );
+        return text == null ? null : (JSON.parse(text) as ReviewedBranch);
+    }
+
     saveFiles(files: FilePatch[]): void {
         this.#write("files.json", JSON.stringify(files));
     }
@@ -167,8 +183,8 @@ class ReviewStore {
         this.#write("pid", String(pid));
     }
 
-    savePullRequest(pullRequest: ReviewedPullRequest): void {
-        this.#write("pull-request.json", JSON.stringify(pullRequest, null, 2));
+    saveReviewed(reviewed: ReviewedBranch | ReviewedPullRequest): void {
+        this.#write("pull-request.json", JSON.stringify(reviewed, null, 2));
     }
 
     saveViewed(viewed: ViewedState): void {
@@ -246,6 +262,21 @@ class ReviewStore {
     }
 }
 
+function openStore(
+    dataDir: string,
+    parameter: GitHubRepo,
+    parts: string[]
+): ReviewStore {
+    const { host, name, owner } = parameter;
+
+    const directory = [host, owner, name, ...parts].join("__").toLowerCase();
+    const store = new ReviewStore(
+        path.join(reviewsDirectory(dataDir), directory)
+    );
+    mkdirSync(store.directory, { mode: 0o700, recursive: true });
+    return store;
+}
+
 function reviewsDirectory(dataDir: string): string {
     return path.join(dataDir, "hunk-reviews");
 }
@@ -283,6 +314,7 @@ function missing<T>(error: unknown, fallback: T): T {
 
 export type {
     FileCluster,
+    ReviewedBranch,
     ReviewedPullRequest,
     ReviewReport,
     UnplacedComment,

@@ -1,7 +1,7 @@
 import { isEmpty } from "lodash-es";
 import { mkdir } from "node:fs/promises";
 import path from "node:path";
-import type { ReviewedPullRequest } from "./review-store.js";
+import type { ReviewedBranch } from "./review-store.js";
 import { UserError } from "../../shared/errors.js";
 import { Git } from "../../shared/git/git.js";
 import { Checkout } from "./checkout.js";
@@ -15,15 +15,15 @@ type FixWorktree = {
 
 const NO_HOOKS = ["-c", "core.hooksPath=/dev/null"];
 
-// The checkout of a pull request's branch where an agent fixes its notes. Unlike the checkout
+// The checkout of a reviewed branch where an agent fixes its notes. Unlike the checkout
 // reviewers read, it's yours to keep: swiss never deletes it.
 class FixWorktrees {
     static async create(
-        pullRequest: ReviewedPullRequest,
+        reviewed: ReviewedBranch,
         worktree: FixWorktree,
         clone: string
     ): Promise<void> {
-        const { branch, headSha } = pullRequest;
+        const { branch, headSha } = reviewed;
         // Only creates the branch or fast-forwards it. Git refuses anything that would lose commits.
         if (!(await contains(clone, `refs/heads/${branch}`, headSha))) {
             await Git.run(
@@ -63,11 +63,11 @@ class FixWorktrees {
 
     // Where the pull request's branch is checked out, or where create would put it.
     static async find(
-        pullRequest: ReviewedPullRequest,
+        reviewed: ReviewedBranch,
         clone: string,
         root: string
     ): Promise<FixWorktree> {
-        const { branch, headSha, repo } = pullRequest;
+        const { branch, headSha, repo } = reviewed;
         const worktrees = await Git.listWorktrees(clone);
         const existing = worktrees.find(
             (worktree) =>
@@ -97,8 +97,8 @@ class FixWorktrees {
         };
     }
 
-    static async findClone(pullRequest: ReviewedPullRequest): Promise<string> {
-        const { clones, isFork, repo } = pullRequest;
+    static async findClone(reviewed: ReviewedBranch): Promise<string> {
+        const { clones, isFork, repo } = reviewed;
         if (isFork) {
             throw new UserError(
                 "This pull request is from a fork, so fixes couldn't be pushed to it"
