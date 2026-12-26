@@ -29,7 +29,7 @@ type Note = {
     // On a thread's first note, once the thread is resolved. Its sessionNoteId is then the short note
     // that stands in for the thread.
     resolved?: Resolution;
-    // When it was last sent to Claude Code to fix.
+    // When it was last sent to Claude Code to fix, or copied to paste into it.
     sentAt?: string;
     sessionNoteId: null | string;
     side: "new" | "old";

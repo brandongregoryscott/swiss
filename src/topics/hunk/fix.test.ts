@@ -1,3 +1,4 @@
+import { first } from "lodash-es";
 import { execFileSync } from "node:child_process";
 import {
     chmodSync,
@@ -11,6 +12,7 @@ import { tmpdir } from "node:os";
 import path from "node:path";
 import { afterEach, beforeEach, describe, expect, it, vi } from "vitest";
 import type { Note } from "./notes.js";
+import { Clipboard } from "../../shared/clipboard.js";
 import { CommandError, Exec } from "../../shared/exec.js";
 import { Fix } from "./fix.js";
 import { Notes } from "./notes.js";
@@ -139,6 +141,38 @@ describe("Fix.prompt", () => {
     });
 });
 
+describe("Fix.copy", () => {
+    it("copies the prompt without assuming a checkout, and marks the notes sent", async () => {
+        const copy = vi.spyOn(Clipboard, "copy").mockResolvedValue();
+        const picked = note({ key: "one", sessionNoteId: "mcp:1" });
+        store.updateNotes(() => [picked, note({ key: "two" })]);
+
+        await copyNotes([picked]);
+
+        const prompt = first(copy.mock.lastCall);
+        expect(prompt).toContain("## 1. app.ts:5\n\nReply ID: mcp:1");
+        expect(prompt).toContain("hunk session comment add session-1");
+        expect(prompt).toContain("They're on its branch, widget.");
+        expect(prompt).not.toContain("is checked out here.");
+        expect(store.notes().map(({ sentAt }) => sentAt != null)).toEqual([
+            true,
+            false,
+        ]);
+    });
+
+    it("leaves notes unsent when they can't be copied", async () => {
+        vi.spyOn(Clipboard, "copy").mockRejectedValue(
+            new CommandError("no clipboard")
+        );
+        const picked = note({});
+        store.updateNotes(() => [picked]);
+
+        await expect(copyNotes([picked])).rejects.toThrow("no clipboard");
+
+        expect(store.notes()).toEqual([picked]);
+    });
+});
+
 describe("Fix.script", () => {
     it("starts Claude Code in the worktree with the prompt as it was written", () => {
         const bin = path.join(dataDir, "bin");
@@ -223,6 +257,15 @@ function note(fields: Partial<Note>): Note {
         summary: "Why?",
         ...fields,
     };
+}
+
+function copyNotes(notes: Note[]): Promise<void> {
+    return Fix.copy({
+        notes,
+        pullRequest: PULL_REQUEST,
+        sessionId: "session-1",
+        store,
+    });
 }
 
 function promptFor(notes: Note[], sessionId: null | string): string {

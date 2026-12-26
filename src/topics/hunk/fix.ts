@@ -4,6 +4,7 @@ import path from "node:path";
 import type { FixWorktree } from "./fix-worktree.js";
 import type { Note } from "./notes.js";
 import type { ReviewedPullRequest } from "./review-store.js";
+import { Clipboard } from "../../shared/clipboard.js";
 import { Exec } from "../../shared/exec.js";
 import { FixWorktrees } from "./fix-worktree.js";
 import { Notes } from "./notes.js";
@@ -18,6 +19,11 @@ type FixOptions = {
     store: ReviewStore;
     worktree: FixWorktree;
 };
+
+type PromptOptions = {
+    // Null when it's for an agent that's already running, wherever that is.
+    worktree: FixWorktree | null;
+} & Omit<FixOptions, "clone" | "worktree">;
 
 type ScriptOptions = {
     directory: string;
@@ -40,7 +46,7 @@ const TERMINAL_APPS: Record<string, string> = {
     "iTerm.app": "iTerm",
 };
 
-// Sending notes to a new Claude Code session that fixes them.
+// Sending notes to a Claude Code session that fixes them, either a new one or one you paste them into.
 class Fix {
     // Notes that can be sent, yours first. Ones posted to GitHub still need fixing. A reply goes with
     // the note it answers, so it's only here itself when that note can't be sent.
@@ -57,6 +63,13 @@ class Fix {
         return partition(sendable, Notes.isYours).flat();
     }
 
+    // Copies what a new session would be sent, to paste into one that's already running.
+    static async copy(options: Omit<PromptOptions, "worktree">): Promise<void> {
+        const { notes, store } = options;
+        await Clipboard.copy(Fix.prompt({ ...options, worktree: null }));
+        markSent(store, notes);
+    }
+
     // Whether it has been sent, with nothing from you in its thread since.
     static isSent(notes: Note[], note: Note): boolean {
         const { sentAt } = note;
@@ -69,21 +82,27 @@ class Fix {
         );
     }
 
-    static prompt(options: Omit<FixOptions, "clone">): string {
+    static prompt(options: PromptOptions): string {
         const { notes, pullRequest, sessionId, store, worktree } = options;
-        const { number, repo, title } = pullRequest;
+        const { branch, number, repo, title } = pullRequest;
         const saved = store.notes();
         const files = store.files();
         return compact([
-            `Fix the review comments below on ${repo.owner}/${repo.name}#${number}, "${title}". Its branch, ${worktree.branch}, is checked out here.`,
+            `Fix the review comments below on ${repo.owner}/${repo.name}#${number}, "${title}". ${
+                worktree == null
+                    ? `They're on its branch, ${branch}. If that isn't what's checked out here, tell me before changing anything.`
+                    : `Its branch, ${worktree.branch}, is checked out here.`
+            }`,
             [
                 "- Fix only what the comments ask for. If one is wrong, unclear or needs a decision, leave the code alone and say why.",
                 "- Line numbers are from the version that was reviewed, so find the code by its text if it has moved.",
                 "- Run the tests and checks that cover what you change.",
                 "- Don't commit, push or post anything to GitHub. I'll look over the changes first.",
-                worktree.changedFiles === 0
-                    ? null
-                    : "- There are already uncommitted changes here. Keep them.",
+                worktree == null
+                    ? "- Keep any uncommitted changes that are already here."
+                    : worktree.changedFiles === 0
+                      ? null
+                      : "- There are already uncommitted changes here. Keep them.",
                 "- Finish with one line per comment on what you did.",
             ]
                 .filter((line) => line != null)
@@ -139,14 +158,16 @@ exec "\${SHELL:-/bin/zsh}" -l
                 [ReviewStore.ENVIRONMENT_VARIABLE]: undefined,
             },
         });
-        const sent = new Set(notes.map(({ key }) => key));
-        const sentAt = new Date().toISOString();
-        store.updateNotes((current) =>
-            current.map((note) =>
-                sent.has(note.key) ? { ...note, sentAt } : note
-            )
-        );
+        markSent(store, notes);
     }
+}
+
+function markSent(store: ReviewStore, notes: Note[]) {
+    const sent = new Set(notes.map(({ key }) => key));
+    const sentAt = new Date().toISOString();
+    store.updateNotes((current) =>
+        current.map((note) => (sent.has(note.key) ? { ...note, sentAt } : note))
+    );
 }
 
 function section(note: Note, number: number, context: SectionContext): string {

@@ -83,7 +83,7 @@ What one reviewer had to say besides its notes: its summary, how it grouped the 
 _Avoid_: result, findings
 
 **Fix agent**:
-A Claude Code session that fixes the notes you send it, in a checkout of the pull request's branch. It replies to the notes, and leaves its changes uncommitted for you. You can talk to it, and it carries on after the review closes.
+A Claude Code session that fixes the notes you send it, in a checkout of the pull request's branch. swiss opens a new one, or you paste the notes into one that's already running. It replies to the notes, and leaves its changes uncommitted for you. You can talk to it, and it carries on after the review closes.
 _Avoid_: reviewer, which only reads
 
 **Viewed**:

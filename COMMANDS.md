@@ -1743,6 +1743,10 @@ DESCRIPTION
   pull request's branch: in your checkout if one has it, or a new worktree in ~/.local/share/swiss/hunk-worktrees. It
   replies to each note while the review is open, and leaves its changes uncommitted.
 
+  Press P to copy the same prompt instead, to paste into an agent that's already running. Copied notes count as sent.
+  This works without a clone of the repo, and the agent is asked to check it has the pull request's branch before
+  changing anything.
+
   A review unused for 30 days is deleted, unless it has notes you wrote.
 
 EXAMPLES
