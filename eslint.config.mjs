@@ -271,7 +271,7 @@ const config = defineConfig([
         },
     },
     {
-        ignores: ["bin", "dist", "eslint.config.mjs"],
+        ignores: [".claude/worktrees", "bin", "dist", "eslint.config.mjs"],
     },
 ]);
 
