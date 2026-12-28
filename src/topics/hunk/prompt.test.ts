@@ -112,7 +112,9 @@ describe("ReviewPrompt.schema", () => {
         const withoutEdit = ReviewPrompt.schema(subject());
 
         expect(withEdit.properties).toHaveProperty("pullRequestEdit");
+        expect(withEdit.required).toContain("pullRequestEdit");
         expect(withoutEdit.properties).not.toHaveProperty("pullRequestEdit");
+        expect(withoutEdit.required).not.toContain("pullRequestEdit");
     });
 
     it("asks what was resolved only when there are previous comments", () => {

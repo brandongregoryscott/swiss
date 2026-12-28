@@ -216,6 +216,16 @@ class Review {
         );
     }
 
+    async #currentTarget(): Promise<ReviewTarget> {
+        const { repo, target } = this.#options;
+        if (target.kind === "branch") {
+            return target;
+        }
+        const { headSha, number } = target.pullRequest;
+        const pullRequest = await GitHub.pullRequestDetails(repo, number);
+        return { ...target, pullRequest: { ...pullRequest, headSha } };
+    }
+
     #fail(reviewers: Array<Pick<Reviewer, "name">>, error: unknown): void {
         const isStopped = this.#stop.signal.aborted;
         if (!isStopped && !isExternalFailure(error)) {
@@ -373,7 +383,8 @@ class Review {
     }
 
     async #runReviewer(reviewer: Reviewer, context: RunContext): Promise<void> {
-        const { repo, store, target } = this.#options;
+        const { repo, store } = this.#options;
+        const target = await this.#currentTarget();
         const notes = store.notes();
         const previous = notes.filter(
             ({ author, parentKey, source, status }) =>
@@ -399,12 +410,11 @@ class Review {
             signal: this.#stop.signal,
         });
         await this.#addComments(reviewer, result, previous, context);
-        if (
-            result.pullRequestEdit != null &&
-            subject.editsPullRequest &&
-            target.kind === "pullRequest"
-        ) {
+        if (subject.editsPullRequest && target.kind === "pullRequest") {
             try {
+                if (result.pullRequestEdit == null) {
+                    throw new UserError("It didn't return an edit");
+                }
                 await PullRequestEdits.apply({
                     edit: result.pullRequestEdit,
                     labels: context.labels,
@@ -416,9 +426,9 @@ class Review {
                 if (!(error instanceof UserError)) {
                     throw error;
                 }
-                this.#problems.push(
-                    `${reviewer.name} couldn't update the pull request: ${error.message}`
-                );
+                const problem = `${reviewer.name} couldn't update the pull request: ${error.message}`;
+                this.#report(reviewer, { error: problem });
+                this.#problems.push(problem);
             }
         }
     }

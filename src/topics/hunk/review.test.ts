@@ -17,6 +17,16 @@ import { ReviewerRun } from "./reviewer-run.js";
 import { HunkSession } from "./session.js";
 
 const FILES = [{ patch: "@@ -0,0 +1 @@\n+new", path: "app.ts" }];
+const PULL_REQUEST = {
+    author: "ada",
+    body: "",
+    checks: [],
+    comments: [],
+    headSha: "abc123",
+    labels: [],
+    number: 7,
+    state: "OPEN",
+} as Partial<PullRequestDetails> as PullRequestDetails;
 const REPO = { host: "github.com", name: "app", owner: "acme" };
 
 let closeHunk: () => void;
@@ -32,6 +42,7 @@ beforeEach(() => {
     vi.spyOn(HunkSession, "find").mockResolvedValue(session);
     vi.spyOn(GitHub, "token").mockResolvedValue("token");
     vi.spyOn(GitHub, "listLabels").mockResolvedValue([]);
+    vi.spyOn(GitHub, "pullRequestDetails").mockResolvedValue(PULL_REQUEST);
     vi.spyOn(Exec, "interactive").mockImplementation(() => {
         store.savePid(42);
         return new Promise((resolve) => {
@@ -217,6 +228,75 @@ describe("Review.open", () => {
         expect(await opened).toEqual([]);
     });
 
+    it("gives a reviewer the current description, but the commit that was opened", async () => {
+        stubCheckout();
+        const apply = stubEdit();
+        vi.mocked(GitHub.pullRequestDetails).mockResolvedValue({
+            ...PULL_REQUEST,
+            body: "Risk: 1",
+            headSha: "def456",
+            labels: ["risk: low"],
+        });
+
+        const opened = review([reviewer("risk")]).open();
+        await vi.waitFor(() => expect(apply).toHaveBeenCalledOnce());
+        closeHunk();
+        await opened;
+
+        expect(ReviewerRun.start).toHaveBeenCalledWith(
+            expect.objectContaining({
+                prompt: expect.stringMatching(
+                    /at commit abc123[\s\S]*Description:\nRisk: 1/
+                ),
+            })
+        );
+        expect(apply).toHaveBeenCalledWith(
+            expect.objectContaining({
+                pullRequest: expect.objectContaining({
+                    labels: ["risk: low"],
+                }),
+            })
+        );
+    });
+
+    it("shows why the pull request wasn't edited, and keeps the review", async () => {
+        stubCheckout();
+        stubEdit().mockRejectedValue(new UserError("The text is gone"));
+
+        const opened = review([reviewer("risk")]).open();
+        await vi.waitFor(() =>
+            expect(store.reports()).toMatchObject([
+                {
+                    error: "risk couldn't update the pull request: The text is gone",
+                    status: "done",
+                    summary: "Fine",
+                },
+            ])
+        );
+        closeHunk();
+
+        expect(await opened).toEqual([
+            "risk couldn't update the pull request: The text is gone",
+        ]);
+    });
+
+    it("says so when a reviewer that should return an edit doesn't", async () => {
+        stubCheckout();
+        const apply = stubEdit();
+        vi.mocked(ReviewerRun.start).mockResolvedValue(result());
+
+        const opened = review([reviewer("risk")]).open();
+        await vi.waitFor(() =>
+            expect(store.reports()).toMatchObject([
+                { error: expect.stringContaining("didn't return an edit") },
+            ])
+        );
+        closeHunk();
+        await opened;
+
+        expect(apply).not.toHaveBeenCalled();
+    });
+
     it("doesn't edit someone else's, even when a reviewer returns an edit", async () => {
         const remove = stubCheckout();
         const apply = stubEdit();
@@ -262,16 +342,7 @@ function review(reviewers: Reviewer[], viewer = "ada"): Review {
         store,
         target: {
             kind: "pullRequest",
-            pullRequest: {
-                author: "ada",
-                body: "",
-                checks: [],
-                comments: [],
-                headSha: "abc123",
-                labels: [],
-                number: 7,
-                state: "OPEN",
-            } as Partial<PullRequestDetails> as PullRequestDetails,
+            pullRequest: PULL_REQUEST,
             viewer,
         },
     });
