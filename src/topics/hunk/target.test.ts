@@ -3,6 +3,7 @@ import { mkdtempSync, realpathSync, rmSync, writeFileSync } from "node:fs";
 import { tmpdir } from "node:os";
 import path from "node:path";
 import { afterEach, beforeEach, describe, expect, it, vi } from "vitest";
+import type { OrgConfig } from "../../shared/config/org-config.js";
 import type { PullRequestDetails } from "../../shared/git/github.js";
 import { GitHub } from "../../shared/git/github.js";
 import { ReviewTargets } from "./target.js";
@@ -126,6 +127,39 @@ describe("ReviewTargets.resolve", () => {
         });
     });
 
+    it("opens a pull request in a clone named by its directory", async () => {
+        stubPullRequest(base);
+
+        const result = await resolveNamed(path.basename(clone));
+
+        expect(result).toMatchObject({
+            repo: REPO,
+            root: clone,
+            target: { kind: "pullRequest", pullRequest: { number: 7 } },
+        });
+    });
+
+    it("looks in the configured org for a repo that isn't cloned", async () => {
+        stubPullRequest(base);
+
+        const result = await resolveNamed("swiss-not-cloned");
+
+        expect(result).toMatchObject({
+            repo: {
+                host: "git.acme.dev",
+                name: "swiss-not-cloned",
+                owner: "acme-org",
+            },
+            root: null,
+        });
+    });
+
+    it("explains when a named repo has no clone or configured org", async () => {
+        const result = resolve("swiss-not-cloned#7");
+
+        await expect(result).rejects.toThrow("no clone of swiss-not-cloned");
+    });
+
     it("explains when there's nothing to review", async () => {
         git("branch", "empty");
 
@@ -153,7 +187,27 @@ function resolve(
     isLocal = false,
     base: null | string = null
 ) {
-    return ReviewTargets.resolve({ base, cwd: clone, isLocal, text });
+    return ReviewTargets.resolve({
+        base,
+        cwd: clone,
+        isLocal,
+        org: null,
+        text,
+    });
+}
+
+function resolveNamed(name: string) {
+    return ReviewTargets.resolve({
+        base: null,
+        cwd: tmpdir(),
+        isLocal: false,
+        org: {
+            name: "acme-org",
+            rootDir: path.dirname(clone),
+            scmHost: "git.acme.dev",
+        } as OrgConfig,
+        text: `${name}#7`,
+    });
 }
 
 function stubPullRequest(headSha: string) {

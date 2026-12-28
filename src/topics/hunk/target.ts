@@ -1,10 +1,14 @@
 import { isEmpty } from "lodash-es";
+import path from "node:path";
+import type { OrgConfig } from "../../shared/config/org-config.js";
 import type {
     GitHubRepo,
     PullRequestDetails,
 } from "../../shared/git/github.js";
 import type { LocalBranch } from "./local-branch.js";
+import { OrgConfigSection } from "../../shared/config/org-config.js";
 import { UserError } from "../../shared/errors.js";
+import { Files } from "../../shared/files.js";
 import { Git } from "../../shared/git/git.js";
 import { GitHub } from "../../shared/git/github.js";
 import { LocalBranches } from "./local-branch.js";
@@ -19,6 +23,7 @@ type ResolvedTarget = {
     // Work of yours that the diff leaves out.
     notice: null | string;
     repo: GitHubRepo;
+    root: null | string;
     target: ReviewTarget;
 };
 
@@ -28,6 +33,7 @@ type ResolveOptions = {
     cwd: string;
     // Review the branch in the clone, even if it has a pull request.
     isLocal: boolean;
+    org: null | OrgConfig;
     text: string | undefined;
 };
 
@@ -39,9 +45,9 @@ class ReviewTargets {
         const ref =
             isLocal || text == null ? null : PullRequestRefs.parse(text);
         if (ref?.number != null) {
-            const repo = ref.repo ?? (await cloneAt(cwd)).repo;
+            const { repo, root } = await repoOf(ref, options);
             const target = await pullRequestTarget(repo, ref.number);
-            return { notice: null, repo, target };
+            return { notice: null, repo, root, target };
         }
 
         const { repo, root } = await cloneAt(cwd);
@@ -64,6 +70,7 @@ class ReviewTargets {
                     ? null
                     : `Your ${branch} isn't on the same commit as #${pullRequest.number}, which is what this reviews. Use --local to review yours`,
                 repo,
+                root,
                 target,
             };
         }
@@ -73,7 +80,7 @@ class ReviewTargets {
             throw new UserError(
                 isLocal
                     ? `There's no branch called ${branch} here`
-                    : `${branch} isn't a pull request or a branch here; give a branch, or a pull request's number, URL or owner/repo#number`
+                    : `${branch} isn't a pull request or a branch here; give a branch, or a pull request's number, URL, repo#number or owner/repo#number`
             );
         }
         const { changedFiles } = local;
@@ -83,6 +90,7 @@ class ReviewTargets {
                     ? null
                     : `This reviews what's committed on ${branch}, not its ${changedFiles} uncommitted ${changedFiles === 1 ? "file" : "files"}`,
             repo,
+            root,
             target: { branch: local, kind: "branch" },
         };
     }
@@ -95,10 +103,36 @@ async function cloneAt(
     const repo = root == null ? null : await Git.originRepo(root);
     if (root == null || repo == null) {
         throw new UserError(
-            "Run this in a clone of the repo, or give the pull request's URL"
+            "Run this in a clone of the repo, or give the pull request's URL or repo#number"
         );
     }
     return { repo, root };
+}
+
+async function namedRepo(
+    name: string,
+    org: null | OrgConfig
+): Promise<{ repo: GitHubRepo; root: null | string }> {
+    const directory = path.join(
+        Files.expandHome(org?.rootDir ?? OrgConfigSection.DEFAULTS.rootDir),
+        name
+    );
+    const root = (await Files.isDirectory(directory))
+        ? await Git.repoRoot(directory)
+        : null;
+    const repo = root == null ? null : await Git.originRepo(root);
+    if (repo != null) {
+        return { repo, root };
+    }
+    if (org == null) {
+        throw new UserError(
+            `There's no clone of ${name} at ${directory}; give the pull request's URL or owner/repo#number`
+        );
+    }
+    return {
+        repo: { host: org.scmHost, name, owner: org.name },
+        root: null,
+    };
 }
 
 async function pullRequestTarget(
@@ -110,6 +144,18 @@ async function pullRequestTarget(
         GitHub.viewer(repo.host),
     ]);
     return { kind: "pullRequest", pullRequest, viewer };
+}
+
+async function repoOf(
+    ref: NonNullable<ReturnType<typeof PullRequestRefs.parse>>,
+    options: ResolveOptions
+): Promise<{ repo: GitHubRepo; root: null | string }> {
+    if (ref.repo != null) {
+        return { repo: ref.repo, root: null };
+    }
+    return ref.repoName == null
+        ? cloneAt(options.cwd)
+        : namedRepo(ref.repoName, options.org);
 }
 
 export type { ReviewTarget };

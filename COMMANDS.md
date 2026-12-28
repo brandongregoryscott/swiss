@@ -1713,7 +1713,7 @@ USAGE
   $ swiss hunk [TARGET] [-a | -r <value>...] [-b <value>] [-l]
 
 ARGUMENTS
-  [TARGET]  A branch, or a pull request's number, URL or owner/repo#number; the current branch by default
+  [TARGET]  A branch, or a pull request's number, URL, repo#number or owner/repo#number; the current branch by default
 
 FLAGS
   -a, --all                  Start every reviewer as it opens
@@ -1727,6 +1727,9 @@ DESCRIPTION
   A branch opens its pull request if it has one. Otherwise, or with --local, it's reviewed from your clone: its commits
   since it split from origin's default branch, not uncommitted changes. Everything below works the same there, except
   that nothing is posted to or synced with GitHub. Its notes are saved separately from its pull request's.
+
+  With repo#number, the repo is the clone in that directory of the org config's rootDir, or your home directory if that
+  isn't set. If it isn't cloned there, it's looked for in the configured org.
 
   For a stacked branch, --base compares it with the branch below instead, so you only see its own commits. That's always
   reviewed from your clone, with its own saved notes.
@@ -1768,6 +1771,10 @@ EXAMPLES
   Open a pull request in this repo
 
     $ swiss hunk 123
+
+  Open a pull request in another repo, from anywhere
+
+    $ swiss hunk app#123
 
   Review a branch's commits before pushing them
 

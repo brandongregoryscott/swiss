@@ -1,6 +1,7 @@
 import { Args, Flags } from "@oclif/core";
 import { compact } from "lodash-es";
 import path from "node:path";
+import type { OrgConfig } from "../../shared/config/org-config.js";
 import type { GitHubRepo } from "../../shared/git/github.js";
 import { SwissCommand } from "../../shared/command.js";
 import { ConfigError } from "../../shared/config/config.js";
@@ -18,7 +19,7 @@ class Hunk extends SwissCommand {
     static override args = {
         target: Args.string({
             description:
-                "A branch, or a pull request's number, URL or owner/repo#number; the current branch by default",
+                "A branch, or a pull request's number, URL, repo#number or owner/repo#number; the current branch by default",
         }),
     };
 
@@ -27,6 +28,8 @@ class Hunk extends SwissCommand {
     static override description = `Review a pull request or branch in Hunk, with comments from reviewers if you ask for them.
 
 A branch opens its pull request if it has one. Otherwise, or with --local, it's reviewed from your clone: its commits since it split from origin's default branch, not uncommitted changes. Everything below works the same there, except that nothing is posted to or synced with GitHub. Its notes are saved separately from its pull request's.
+
+With repo#number, the repo is the clone in that directory of the org config's rootDir, or your home directory if that isn't set. If it isn't cloned there, it's looked for in the configured org.
 
 For a stacked branch, --base compares it with the branch below instead, so you only see its own commits. That's always reviewed from your clone, with its own saved notes.
 
@@ -50,6 +53,10 @@ A review unused for 30 days is deleted, unless it has notes you wrote.`;
         {
             command: "<%= config.bin %> <%= command.id %> 123",
             description: "Open a pull request in this repo",
+        },
+        {
+            command: "<%= config.bin %> <%= command.id %> app#123",
+            description: "Open a pull request in another repo, from anywhere",
         },
         {
             command: "<%= config.bin %> <%= command.id %> my-branch --local",
@@ -104,10 +111,12 @@ A review unused for 30 days is deleted, unless it has notes you wrote.`;
         const reviewers =
             flags.reviewer == null ? all : Reviewers.named(all, flags.reviewer);
 
-        const { notice, repo, target } = await ReviewTargets.resolve({
+        const org = await this.#org();
+        const { notice, repo, root, target } = await ReviewTargets.resolve({
             base: flags.base ?? null,
             cwd: process.cwd(),
             isLocal: flags.local,
+            org,
             text: args.target,
         });
 
@@ -139,7 +148,7 @@ A review unused for 30 days is deleted, unless it has notes you wrote.`;
 
         const problems = await new Review({
             cacheDir: this.config.cacheDir,
-            clones: await this.#clones(repo),
+            clones: await this.#clones(repo, root, org),
             repo,
             reviewers,
             store,
@@ -154,16 +163,13 @@ A review unused for 30 days is deleted, unless it has notes you wrote.`;
         }
     }
 
-    async #clones(repo: GitHubRepo): Promise<string[]> {
-        const org = await OrgConfigSection.load(this.config.configDir).catch(
-            (error: unknown) => {
-                if (error instanceof ConfigError) {
-                    return null;
-                }
-                throw error;
-            }
-        );
+    async #clones(
+        repo: GitHubRepo,
+        root: null | string,
+        org: null | OrgConfig
+    ): Promise<string[]> {
         const candidates = compact([
+            root,
             await Git.repoRoot(process.cwd()),
             path.join(
                 Files.expandHome(
@@ -176,6 +182,17 @@ A review unused for 30 days is deleted, unless it has notes you wrote.`;
             candidates.map((candidate) => Files.isDirectory(candidate))
         );
         return candidates.filter((_, index) => exists[index] === true);
+    }
+
+    async #org(): Promise<null | OrgConfig> {
+        return OrgConfigSection.load(this.config.configDir).catch(
+            (error: unknown) => {
+                if (error instanceof ConfigError) {
+                    return null;
+                }
+                throw error;
+            }
+        );
     }
 }
 

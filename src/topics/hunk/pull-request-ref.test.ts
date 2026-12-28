@@ -7,6 +7,10 @@ describe("PullRequestRefs.parse", () => {
         const testCases = [
             { expected: { number: 12 }, text: "12" },
             { expected: { number: 12 }, text: "#12" },
+            {
+                expected: { number: 12, repoName: "app.js" },
+                text: "app.js#12",
+            },
             { expected: { number: 12, repo }, text: "acme/app.js#12" },
             {
                 expected: { number: 12, repo },
@@ -35,6 +39,7 @@ describe("PullRequestRefs.parse", () => {
             "",
             "main",
             "acme/app",
+            "app#main",
             "https://github.com/acme/app/issues/12",
         ];
 
