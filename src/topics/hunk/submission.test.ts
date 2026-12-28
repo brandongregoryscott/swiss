@@ -7,6 +7,7 @@ import type { Note } from "./notes.js";
 import { CommandError } from "../../shared/exec.js";
 import { GitHub } from "../../shared/git/github.js";
 import { ReviewStore } from "./review-store.js";
+import { Reviewers } from "./reviewers.js";
 import { Submission } from "./submission.js";
 
 const REPO = { host: "github.com", name: "app", owner: "acme" };
@@ -29,6 +30,13 @@ beforeEach(() => {
     store = ReviewStore.forPullRequest(dataDir, REPO, 7);
     store.saveFiles([{ patch: "@@ -1 +1 @@\n-old\n+new\n", path: "app.ts" }]);
     vi.spyOn(GitHub, "pullRequestHead").mockResolvedValue("abc");
+    vi.spyOn(Reviewers, "list").mockResolvedValue([
+        Reviewers.parse(
+            "/style.md",
+            '---\ndescription: Style\ncommentPrefix: "[StyleBot]"\n---\nCheck style.'
+        ),
+        Reviewers.parse("/plain.md", "---\ndescription: Plain\n---\nCheck it."),
+    ]);
 });
 
 afterEach(() => {
@@ -116,6 +124,39 @@ describe("Submission.post", () => {
         expect(first(first(createReview.mock.calls)![2].comments)!.body).toBe(
             "> Why?\n>\n> Line two\n\nYes"
         );
+    });
+
+    it("prefixes comments from reviewers that have a prefix, but not yours", async () => {
+        const createReview = stubCreate();
+        const notes = [
+            note({ author: "style", key: "style", source: "agent" }),
+            note({
+                author: "style",
+                key: "repeated",
+                source: "agent",
+                summary: "[StyleBot] Why?",
+            }),
+            note({ author: "plain", key: "plain", source: "agent" }),
+            note({ key: "reply", parentKey: "style", summary: "Agreed" }),
+            note({
+                author: "style",
+                key: "outside",
+                line: 90,
+                source: "agent",
+            }),
+        ];
+        store.updateNotes(() => notes);
+
+        await post(notes);
+
+        const result = first(createReview.mock.calls)![2];
+        expect(result.body).toBe("Nice\n\n**app.ts:90**\n\n[StyleBot]\n\nWhy?");
+        expect(result.comments.map(({ body }) => body)).toEqual([
+            "[StyleBot]\n\nWhy?",
+            "[StyleBot]\n\nWhy?",
+            "Why?",
+            "> [StyleBot]\n>\n> Why?\n\nAgreed",
+        ]);
     });
 
     it("posts nothing after new commits, or when a note was edited", async () => {

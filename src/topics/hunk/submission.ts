@@ -1,4 +1,4 @@
-import { compact, isEmpty, isEqual, partition } from "lodash-es";
+import { compact, isEmpty, isEqual, partition, some } from "lodash-es";
 import type {
     PullRequestReview,
     PullRequestReviewEvent,
@@ -9,6 +9,9 @@ import { UserError } from "../../shared/errors.js";
 import { GitHub } from "../../shared/git/github.js";
 import { Notes } from "./notes.js";
 import { Patch } from "./patch.js";
+import { Reviewers } from "./reviewers.js";
+
+type Prefixes = Map<string, null | string>;
 
 type SubmissionOptions = {
     body: string;
@@ -54,7 +57,8 @@ class Submission {
                 "New commits were pushed, so nothing was posted. Quit and open the review again; your notes move with their code"
             );
         }
-        const review = Submission.review(notes, store);
+        const prefixes = await commentPrefixes(saved);
+        const review = Submission.review(notes, store, prefixes);
         await GitHub.createReview(repo, number, {
             body: compact([body.trim(), review.body]).join("\n\n"),
             comments: review.comments,
@@ -74,7 +78,8 @@ class Submission {
     // you expanded in Hunk, so those go in the body.
     static review(
         notes: Note[],
-        store: ReviewStore
+        store: ReviewStore,
+        prefixes: Prefixes
     ): Pick<PullRequestReview, "body" | "comments"> {
         const files = store.files();
         const saved = store.notes();
@@ -86,11 +91,11 @@ class Submission {
             body: rest
                 .map(
                     (note) =>
-                        `**${note.path!}:${note.line}**\n\n${text(note, saved)}`
+                        `**${note.path!}:${note.line}**\n\n${text(note, saved, prefixes)}`
                 )
                 .join("\n\n"),
             comments: inline.map((note) => ({
-                body: text(note, saved),
+                body: text(note, saved, prefixes),
                 line: note.line,
                 path: note.path!,
                 side: note.side,
@@ -103,18 +108,39 @@ function content(note: Note): Array<null | number | string> {
     return [note.path, note.line, note.side, note.summary, note.details];
 }
 
-function text(note: Note, notes: Note[]): string {
+async function commentPrefixes(notes: Note[]): Promise<Prefixes> {
+    if (!some(notes, { source: "agent" })) {
+        return new Map();
+    }
+    const reviewers = await Reviewers.list();
+    return new Map(
+        reviewers.map(({ commentPrefix, name }) => [name, commentPrefix])
+    );
+}
+
+function prefixed(note: Note, prefixes: Prefixes): string {
+    const body = compact([note.summary, note.details]).join("\n\n");
+    const prefix =
+        note.source === "agent" ? prefixes.get(note.author) : undefined;
+    if (prefix == null) {
+        return body;
+    }
+    const unprefixed = body.startsWith(prefix)
+        ? body.slice(prefix.length).trimStart()
+        : body;
+    return `${prefix}\n\n${unprefixed}`;
+}
+
+function text(note: Note, notes: Note[], prefixes: Prefixes): string {
     const parent = notes.find(({ key }) => key === note.parentKey);
     return compact([
-        parent == null ? null : quote(parent),
-        note.summary,
-        note.details,
+        parent == null ? null : quote(prefixed(parent, prefixes)),
+        prefixed(note, prefixes),
     ]).join("\n\n");
 }
 
-function quote(note: Note): string {
-    return compact([note.summary, note.details])
-        .join("\n\n")
+function quote(body: string): string {
+    return body
         .split("\n")
         .map((line) => (isEmpty(line) ? ">" : `> ${line}`))
         .join("\n");

@@ -6,6 +6,7 @@ import { Files } from "../../shared/files.js";
 import { Text } from "../../shared/text.js";
 
 type Reviewer = {
+    commentPrefix: null | string;
     description: string;
     editsPullRequest: boolean;
     effort: null | string;
@@ -24,6 +25,7 @@ type MarkdownFile = {
 
 const DEFAULT_TOOLS = ["Read", "Grep", "Glob"];
 const FIELDS = [
+    "commentPrefix",
     "description",
     "editsPullRequest",
     "effort",
@@ -108,6 +110,7 @@ class Reviewers {
             throw new UserError(`${shownPath} has no prompt or instructions`);
         }
         return {
+            commentPrefix: fields.commentPrefix ?? null,
             description,
             editsPullRequest: fields.editsPullRequest === "true",
             effort: fields.effort ?? null,

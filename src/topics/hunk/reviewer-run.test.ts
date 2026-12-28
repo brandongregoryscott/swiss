@@ -3,6 +3,7 @@ import type { Reviewer } from "./reviewers.js";
 import { ReviewerRun } from "./reviewer-run.js";
 
 const REVIEWER: Reviewer = {
+    commentPrefix: null,
     description: "Style",
     editsPullRequest: false,
     effort: null,

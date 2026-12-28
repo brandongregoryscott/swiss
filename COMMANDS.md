@@ -1746,7 +1746,8 @@ DESCRIPTION
 
   Press x to mark a file as viewed, or h for one hunk. Viewed files stay in sync with GitHub, and a file that changes
   after you viewed it is listed first when you come back. Press S to submit a review: you pick which notes to post, with
-  reviewers' notes left out until you add them. Notes are only posted when you do that.
+  reviewers' notes left out until you add them. Notes are only posted when you do that. A reviewer's notes start with
+  its commentPrefix on GitHub, if it has one.
 
   Press C to resolve a note and its replies, or W to resolve them as won't fix. Either key reopens them. They collapse
   to one short note, and the side pane keeps the full text. Reviewers are told, and resolved notes aren't offered for

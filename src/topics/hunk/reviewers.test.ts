@@ -61,6 +61,7 @@ describe("Reviewers.parse", () => {
             [
                 "---",
                 "description: Style",
+                'commentPrefix: "[StyleBot]"',
                 "model: opus",
                 "effort: high",
                 "instructions: ./style/SKILL.md",
@@ -74,6 +75,7 @@ describe("Reviewers.parse", () => {
         );
 
         expect(result).toEqual({
+            commentPrefix: "[StyleBot]",
             description: "Style",
             editsPullRequest: true,
             effort: "high",

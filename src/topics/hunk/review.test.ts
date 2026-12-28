@@ -357,6 +357,7 @@ function result(): ReviewResult {
 
 function reviewer(name: string): Reviewer {
     return {
+        commentPrefix: null,
         description: name,
         editsPullRequest: name === "risk",
         effort: null,
