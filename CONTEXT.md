@@ -119,6 +119,16 @@ _Avoid_: checkout, local repo
 A local branch whose work is already on the default branch, or that never had any: merged, landed (squash or rebase merged), gone (its upstream was deleted), or unstarted (never committed to, or with no reflog to tell). `org branches` deletes merged and landed ones, and gone and unstarted ones only when asked. A linked worktree with a detached HEAD is stale the same way, by its commit, with unstarted meaning its commit is on another branch or it never moved; `org branches` removes it without deleting any branch.
 _Avoid_: old branch, dead branch
 
+### pr
+
+**Status**:
+The one thing an open pull request is waiting on, picked in order of what's most worth acting on: ready to merge, changes requested, checks failing, conflicts, commented, approved, awaiting review, no reviewers, or draft. Ready to merge needs a repo you can push to, so a pull request to someone else's repo is at best awaiting review.
+_Avoid_: state, review decision
+
+**Waiting**:
+How long a pull request has had its status: since the oldest review request still open when it's awaiting review, and otherwise since its last review, or since it was opened or marked ready. Reviews from bots and from its author don't count.
+_Avoid_: age, idle time
+
 ### zsh
 
 **Startup files**:

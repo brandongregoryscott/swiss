@@ -407,3 +407,175 @@ describe("GitHub.parseViewedFiles", () => {
         });
     });
 });
+
+describe("GitHub.parseOwnPullRequests", () => {
+    it("reads the repo from each pull request's URL across every page", () => {
+        const output = JSON.stringify([
+            {
+                items: [
+                    {
+                        created_at: "2026-12-01T00:00:00Z",
+                        draft: true,
+                        html_url: "https://github.com/acme/widget/pull/7",
+                        number: 7,
+                        repository_url:
+                            "https://api.github.com/repos/acme/widget",
+                        title: "Add widgets",
+                        updated_at: "2026-12-02T00:00:00Z",
+                        user: { login: "me", type: "User" },
+                    },
+                ],
+            },
+            {
+                items: [
+                    {
+                        created_at: "2026-12-03T00:00:00Z",
+                        html_url: "https://ghe.acme.dev/tools/cli/pull/2",
+                        number: 2,
+                        repository_url:
+                            "https://ghe.acme.dev/api/v3/repos/tools/cli",
+                        title: "Fix the CLI",
+                        updated_at: "2026-12-04T00:00:00Z",
+                        user: null,
+                    },
+                ],
+            },
+        ]);
+
+        const result = GitHub.parseOwnPullRequests(output);
+
+        expect(result).toEqual([
+            {
+                author: "me",
+                createdAt: "2026-12-01T00:00:00Z",
+                isDraft: true,
+                number: 7,
+                repo: { host: "github.com", name: "widget", owner: "acme" },
+                title: "Add widgets",
+                updatedAt: "2026-12-02T00:00:00Z",
+                url: "https://github.com/acme/widget/pull/7",
+            },
+            {
+                author: "ghost",
+                createdAt: "2026-12-03T00:00:00Z",
+                isDraft: false,
+                number: 2,
+                repo: { host: "ghe.acme.dev", name: "cli", owner: "tools" },
+                title: "Fix the CLI",
+                updatedAt: "2026-12-04T00:00:00Z",
+                url: "https://ghe.acme.dev/tools/cli/pull/2",
+            },
+        ]);
+    });
+});
+
+describe("GitHub.parsePullRequestState", () => {
+    it("names requested teams with an @", () => {
+        const output = JSON.stringify({
+            head: { sha: "abc" },
+            mergeable_state: "blocked",
+            requested_reviewers: [{ login: "alice", type: "User" }],
+            requested_teams: [{ slug: "security" }],
+        });
+
+        const result = GitHub.parsePullRequestState(output);
+
+        expect(result).toEqual({
+            headSha: "abc",
+            mergeableState: "blocked",
+            requestedReviewers: ["alice", "@security"],
+        });
+    });
+});
+
+describe("GitHub.parseReviewActivity", () => {
+    it("keeps when it was marked ready, review requests and reviews", () => {
+        const output = JSON.stringify([
+            [
+                { created_at: "2026-12-01T00:00:00Z", event: "committed" },
+                {
+                    created_at: "2026-12-02T00:00:00Z",
+                    event: "ready_for_review",
+                },
+                {
+                    created_at: "2026-12-03T00:00:00Z",
+                    event: "review_requested",
+                    requested_reviewer: { login: "alice", type: "User" },
+                },
+            ],
+            [
+                {
+                    created_at: "2026-12-03T00:00:00Z",
+                    event: "review_requested",
+                    requested_team: { slug: "security" },
+                },
+                {
+                    event: "reviewed",
+                    state: "changes_requested",
+                    submitted_at: "2026-12-04T00:00:00Z",
+                    user: { login: "alice", type: "User" },
+                },
+                {
+                    event: "reviewed",
+                    state: "pending",
+                    submitted_at: null,
+                    user: { login: "bob", type: "User" },
+                },
+            ],
+        ]);
+
+        const result = GitHub.parseReviewActivity(output);
+
+        expect(result).toEqual([
+            { at: "2026-12-02T00:00:00Z", kind: "ready" },
+            {
+                at: "2026-12-03T00:00:00Z",
+                kind: "requested",
+                reviewer: "alice",
+            },
+            {
+                at: "2026-12-03T00:00:00Z",
+                kind: "requested",
+                reviewer: "@security",
+            },
+            {
+                at: "2026-12-04T00:00:00Z",
+                kind: "reviewed",
+                reviewer: { isBot: false, login: "alice" },
+                state: "changes_requested",
+            },
+        ]);
+    });
+});
+
+describe("GitHub.parseCommitChecks", () => {
+    it("counts check runs and commit statuses, leaving out skipped ones", () => {
+        const checkRuns = JSON.stringify([
+            {
+                check_runs: [
+                    { conclusion: "success", status: "completed" },
+                    { conclusion: "neutral", status: "completed" },
+                    { conclusion: "skipped", status: "completed" },
+                    { conclusion: "failure", status: "completed" },
+                ],
+            },
+            {
+                check_runs: [
+                    { conclusion: "cancelled", status: "completed" },
+                    { conclusion: null, status: "in_progress" },
+                ],
+            },
+        ]);
+        const status = JSON.stringify({
+            statuses: [
+                { state: "success" },
+                { state: "pending" },
+                { state: "error" },
+            ],
+        });
+
+        const result = GitHub.parseCommitChecks(checkRuns, status);
+
+        expect(result).toEqual({ failing: 3, passing: 3, pending: 2 });
+    });
+});

@@ -190,6 +190,41 @@ type ReviewEvent =
     | { at: string; kind: "requested"; reviewer: GitHubUser }
     | { at: string; kind: "reviewed"; reviewer: GitHubUser };
 
+type OwnPullRequest = {
+    author: string;
+    createdAt: string;
+    isDraft: boolean;
+    number: number;
+    repo: GitHubRepo;
+    title: string;
+    updatedAt: string;
+    url: string;
+};
+
+type PullRequestState = {
+    headSha: string;
+    mergeableState: string;
+    requestedReviewers: string[];
+};
+
+type ReviewState = "approved" | "changes_requested" | "commented" | "dismissed";
+
+type ReviewActivity =
+    | { at: string; kind: "ready" }
+    | { at: string; kind: "requested"; reviewer: string }
+    | {
+          at: string;
+          kind: "reviewed";
+          reviewer: GitHubUser;
+          state: ReviewState;
+      };
+
+type CheckCounts = {
+    failing: number;
+    passing: number;
+    pending: number;
+};
+
 type RateLimitResource = "core" | "search";
 
 type RateLimit = {
@@ -205,9 +240,11 @@ type GhRestUser = {
 type GhSearchPage = {
     items: Array<{
         created_at: string;
+        draft?: boolean;
         html_url: string;
         number: number;
         repository_url: string;
+        title: string;
         updated_at: string;
         user: GhRestUser | null;
     }>;
@@ -217,8 +254,25 @@ type GhTimelineEvent = {
     created_at?: string;
     event: string;
     requested_reviewer?: GhRestUser | null;
+    requested_team?: { slug: string } | null;
+    state?: string;
     submitted_at?: null | string;
     user?: GhRestUser | null;
+};
+
+type GhRestPullRequest = {
+    head: { sha: string };
+    mergeable_state: string;
+    requested_reviewers: GhRestUser[];
+    requested_teams: Array<{ slug: string }>;
+};
+
+type GhCheckRunsPage = {
+    check_runs: Array<{ conclusion: null | string; status: string }>;
+};
+
+type GhCombinedStatus = {
+    statuses: Array<{ state: string }>;
 };
 
 type CommitSummary = {
@@ -283,6 +337,23 @@ const VIEWED_FILES_QUERY = `query($owner: String!, $name: String!, $number: Int!
 
 const GHOST: GitHubUser = { isBot: false, login: "ghost" };
 
+const FAILED_CHECK_CONCLUSIONS = new Set([
+    "action_required",
+    "cancelled",
+    "failure",
+    "startup_failure",
+    "timed_out",
+]);
+
+const PASSED_CHECK_CONCLUSIONS = new Set(["neutral", "success"]);
+
+const REVIEW_STATES = new Set<string>([
+    "approved",
+    "changes_requested",
+    "commented",
+    "dismissed",
+]);
+
 class GitHub {
     static readonly REPO_LIST_LIMIT = 1000;
 
@@ -293,6 +364,20 @@ class GitHub {
 
     // The GitHub login each commit's author is linked to, for the commits GitHub has and whose
     // author email belongs to an account. Commits that were never pushed are left out.
+    static async canPush(repo: GitHubRepo): Promise<boolean> {
+        const output = await Exec.run(
+            "gh",
+            [
+                "api",
+                `repos/${repo.owner}/${repo.name}`,
+                "--jq",
+                ".permissions.push == true",
+            ],
+            { env: { GH_HOST: repo.host } }
+        );
+        return output === "true";
+    }
+
     static async commitAuthorLogins(
         repo: GitHubRepo,
         shas: string[]
@@ -330,6 +415,34 @@ class GitHub {
             }
         }
         return logins;
+    }
+
+    static async commitChecks(
+        repo: GitHubRepo,
+        sha: string
+    ): Promise<CheckCounts> {
+        const env = { GH_HOST: repo.host };
+        const [checkRuns, status] = await Promise.all([
+            Exec.run(
+                "gh",
+                [
+                    "api",
+                    "--paginate",
+                    "--slurp",
+                    `repos/${repo.owner}/${repo.name}/commits/${sha}/check-runs?per_page=100`,
+                ],
+                { env }
+            ),
+            Exec.run(
+                "gh",
+                [
+                    "api",
+                    `repos/${repo.owner}/${repo.name}/commits/${sha}/status`,
+                ],
+                { env }
+            ),
+        ]);
+        return GitHub.parseCommitChecks(checkRuns, status);
     }
 
     static async commitsTouching(
@@ -599,6 +712,36 @@ class GitHub {
         );
     }
 
+    static parseCommitChecks(
+        checkRunsOutput: string,
+        statusOutput: string
+    ): CheckCounts {
+        const checkRuns = (
+            JSON.parse(checkRunsOutput) as GhCheckRunsPage[]
+        ).flatMap((page) => page.check_runs);
+        const { statuses } = JSON.parse(statusOutput) as GhCombinedStatus;
+        const counts: CheckCounts = { failing: 0, passing: 0, pending: 0 };
+        for (const run of checkRuns) {
+            if (run.status !== "completed") {
+                counts.pending++;
+            } else if (FAILED_CHECK_CONCLUSIONS.has(run.conclusion ?? "")) {
+                counts.failing++;
+            } else if (PASSED_CHECK_CONCLUSIONS.has(run.conclusion ?? "")) {
+                counts.passing++;
+            }
+        }
+        for (const { state } of statuses) {
+            if (state === "pending") {
+                counts.pending++;
+            } else if (state === "success") {
+                counts.passing++;
+            } else {
+                counts.failing++;
+            }
+        }
+        return counts;
+    }
+
     // The repos in gh api's slurped pages of an org's or user's repos.
     static parseOrgRepos(output: string): OrgRepo[] {
         const parsed: unknown = JSON.parse(output);
@@ -615,6 +758,31 @@ class GitHub {
             sshUrl: repo.ssh_url,
             url: repo.html_url,
         }));
+    }
+
+    static parseOwnPullRequests(output: string): OwnPullRequest[] {
+        const parsed: unknown = JSON.parse(output);
+        if (!isArray(parsed)) {
+            throw new CommandError(
+                "gh api didn't return pages of search results; is gh up to date?"
+            );
+        }
+        return (parsed as GhSearchPage[]).flatMap((page) =>
+            page.items.map((item) => {
+                const url = new URL(item.html_url);
+                const [owner, name] = compact(url.pathname.split("/"));
+                return {
+                    author: item.user?.login ?? GHOST.login,
+                    createdAt: item.created_at,
+                    isDraft: item.draft === true,
+                    number: item.number,
+                    repo: { host: url.host, name: name!, owner: owner! },
+                    title: item.title,
+                    updatedAt: item.updated_at,
+                    url: item.html_url,
+                };
+            })
+        );
     }
 
     static parsePullRequestDetails(
@@ -681,6 +849,68 @@ class GitHub {
                 url: item.html_url,
             }))
         );
+    }
+
+    static parsePullRequestState(output: string): PullRequestState {
+        const pullRequest = JSON.parse(output) as GhRestPullRequest;
+        return {
+            headSha: pullRequest.head.sha,
+            mergeableState: pullRequest.mergeable_state,
+            requestedReviewers: [
+                ...pullRequest.requested_reviewers.map(({ login }) => login),
+                ...pullRequest.requested_teams.map(({ slug }) => `@${slug}`),
+            ],
+        };
+    }
+
+    static parseReviewActivity(output: string): ReviewActivity[] {
+        const parsed: unknown = JSON.parse(output);
+        if (!isArray(parsed) || !parsed.every(isArray)) {
+            throw new CommandError(
+                "gh api didn't return pages of timeline events; is gh up to date?"
+            );
+        }
+        return (parsed as GhTimelineEvent[][])
+            .flat()
+            .flatMap((event): ReviewActivity[] => {
+                if (event.event === "ready_for_review") {
+                    return event.created_at == null
+                        ? []
+                        : [{ at: event.created_at, kind: "ready" }];
+                }
+                if (event.event === "review_requested") {
+                    const reviewer =
+                        event.requested_reviewer?.login ??
+                        (event.requested_team == null
+                            ? null
+                            : `@${event.requested_team.slug}`);
+                    return reviewer == null || event.created_at == null
+                        ? []
+                        : [
+                              {
+                                  at: event.created_at,
+                                  kind: "requested",
+                                  reviewer,
+                              },
+                          ];
+                }
+                if (event.event === "reviewed") {
+                    const reviewer = toUser(event.user);
+                    return reviewer == null ||
+                        event.submitted_at == null ||
+                        !REVIEW_STATES.has(event.state ?? "")
+                        ? []
+                        : [
+                              {
+                                  at: event.submitted_at,
+                                  kind: "reviewed",
+                                  reviewer,
+                                  state: event.state as ReviewState,
+                              },
+                          ];
+                }
+                return [];
+            });
     }
 
     static parseReviewEvents(output: string): ReviewEvent[] {
@@ -839,6 +1069,18 @@ class GitHub {
         );
     }
 
+    static async pullRequestState(
+        repo: GitHubRepo,
+        number: number
+    ): Promise<PullRequestState> {
+        const output = await Exec.run(
+            "gh",
+            ["api", `repos/${repo.owner}/${repo.name}/pulls/${number}`],
+            { env: { GH_HOST: repo.host } }
+        );
+        return GitHub.parsePullRequestState(output);
+    }
+
     static async rateLimit(
         scmHost: string,
         resource: RateLimitResource = "core"
@@ -879,6 +1121,23 @@ class GitHub {
         ]);
     }
 
+    static async reviewActivity(
+        repo: GitHubRepo,
+        number: number
+    ): Promise<ReviewActivity[]> {
+        const output = await Exec.run(
+            "gh",
+            [
+                "api",
+                "--paginate",
+                "--slurp",
+                `repos/${repo.owner}/${repo.name}/issues/${number}/timeline?per_page=100`,
+            ],
+            { env: { GH_HOST: repo.host } }
+        );
+        return GitHub.parseReviewActivity(output);
+    }
+
     static async reviewEvents(
         repo: GitHubRepo,
         number: number
@@ -912,6 +1171,26 @@ class GitHub {
             { env: { GH_HOST: scmHost } }
         );
         return GitHub.parsePullRequestSearch(output);
+    }
+
+    static async searchOwnPullRequests(
+        scmHost: string
+    ): Promise<OwnPullRequest[]> {
+        const query = new URLSearchParams({
+            per_page: "100",
+            q: "is:pr is:open author:@me archived:false",
+        });
+        const output = await Exec.run(
+            "gh",
+            [
+                "api",
+                "--paginate",
+                "--slurp",
+                `search/issues?${query.toString()}`,
+            ],
+            { env: { GH_HOST: scmHost } }
+        );
+        return GitHub.parseOwnPullRequests(output);
     }
 
     // Marks or unmarks files as viewed by you, on the pull request with this GraphQL ID.
@@ -1044,6 +1323,7 @@ function toUser(user: GhRestUser | null | undefined): GitHubUser | null {
 
 export type {
     BranchPullRequest,
+    CheckCounts,
     CommitsTouchingOptions,
     CommitSummary,
     CompareOptions,
@@ -1054,13 +1334,17 @@ export type {
     NumberedPullRequest,
     OrgRepo,
     OwnedRepo,
+    OwnPullRequest,
     PullRequestComment,
     PullRequestDetails,
     PullRequestOptions,
     PullRequestReview,
     PullRequestReviewEvent,
+    PullRequestState,
     PullRequestSummary,
     RateLimit,
+    ReviewActivity,
     ReviewEvent,
+    ReviewState,
 };
 export { GitHub };

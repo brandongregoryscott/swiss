@@ -75,6 +75,7 @@
 - [`swiss org sync`](#swiss-org-sync)
 - [`swiss port [PORT]`](#swiss-port-port)
 - [`swiss port:kill PORT... [-f] [-y]`](#swiss-portkill-port--f--y)
+- [`swiss pr [SEARCH]`](#swiss-pr-search)
 - [`swiss repo rename [OWNER]`](#swiss-repo-rename-owner)
 - [`swiss reviewgraph`](#swiss-reviewgraph)
 - [`swiss screenshot URL [OUTPUT]`](#swiss-screenshot-url-output)
@@ -2798,6 +2799,65 @@ EXAMPLES
   Kill a process that ignores SIGTERM
 
     $ swiss port kill 8080 --force
+```
+
+## `swiss pr [SEARCH]`
+
+List the pull requests you have open on GitHub, with what each is waiting on.
+
+```
+USAGE
+  $ swiss pr [SEARCH] [-t] [-d]
+
+ARGUMENTS
+  [SEARCH]  Only show pull requests whose repo, title or status contains this, ignoring case, or matches a glob like
+            'AWS_*'
+
+FLAGS
+  -d, --drafts  Include draft pull requests
+  -t, --table   Print a table instead of picking from a list; the default when there's no terminal or the output is
+                piped
+
+DESCRIPTION
+  List the pull requests you have open on GitHub, with what each is waiting on.
+
+  In a terminal, pick from a list: type to filter, and Enter to open it in the browser. The list stays open until Esc.
+  --table prints a table instead, which is what happens when there's no terminal or the output is piped.
+
+  They're sorted by STATUS, in this order, then by how long they've been WAITING, longest first:
+
+  ready to merge     You can merge it: GitHub allows it, and no checks are running
+  changes requested  A reviewer asked for changes
+  checks failing     A check or commit status failed
+  conflicts          It conflicts with its base branch
+  commented          Reviewed with comments, but not approved, and nobody's review is requested
+  approved           Approved, but something else blocks merging, like a check that's still running
+  awaiting review    Someone's review is requested and they haven't reviewed since
+  no reviewers       Nobody's review is requested and nobody has reviewed it
+  draft              A draft, only listed with --drafts
+
+  WAITING is how long since the oldest review request that's still open, for one awaiting review, and otherwise since
+  its last review, or since it was opened or marked ready when it has none. Reviews from bots and from you don't count.
+
+  REVIEWERS are the people and @teams whose review is requested, then the people who've reviewed it: ✓ approved, ✗
+  requested changes and • commented.
+
+  Everything is looked up with GitHub's REST API rather than GraphQL, which has its own rate limit: one search, then
+  four requests for each pull request that isn't a draft, and one for each repo to see whether you can merge into it.
+
+ALIASES
+  $ swiss prs
+
+EXAMPLES
+  $ swiss pr
+
+  Show the ones still waiting on a reviewer
+
+    $ swiss pr 'awaiting review'
+
+  Show the ones in the dashboard repo, drafts included
+
+    $ swiss pr dashboard --drafts
 ```
 
 ## `swiss repo rename [OWNER]`

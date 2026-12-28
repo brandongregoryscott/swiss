@@ -102,6 +102,9 @@
             "port": {
                 "description": "See and stop what's listening on TCP ports"
             },
+            "pr": {
+                "description": "See the pull requests you have open and what each is waiting on"
+            },
             "repo": {
                 "description": "Work with the repos in your GitHub account or an org"
             },
