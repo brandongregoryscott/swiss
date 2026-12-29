@@ -169,6 +169,7 @@ function markSent(store: ReviewStore, notes: Note[]) {
     store.updateNotes((current) =>
         current.map((note) => (sent.has(note.key) ? { ...note, sentAt } : note))
     );
+    store.clearSelection();
 }
 
 function section(note: Note, number: number, context: SectionContext): string {

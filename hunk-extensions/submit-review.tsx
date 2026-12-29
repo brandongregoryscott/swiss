@@ -8,7 +8,7 @@ import type { Pick } from "./pick.tsx";
 import { isExternalFailure } from "../dist/shared/errors.js";
 import { Notes } from "../dist/topics/hunk/notes.js";
 import { Submission } from "../dist/topics/hunk/submission.js";
-import { countNotes, labelOf } from "./pick.tsx";
+import { countNotes, labelOf, pickNotes } from "./pick.tsx";
 
 // In the order GitHub lists them.
 const EVENTS: Record<string, PullRequestReviewEvent> = {
@@ -60,11 +60,11 @@ async function submit(
         return;
     }
     const candidates = Submission.candidates(store.notes());
-    const notes = await pick(context, {
+    const notes = await pickNotes(context, store, pick, {
         candidates,
         confirm: "continue",
+        isTickedByDefault: Notes.isYours,
         label: labelOf,
-        ticked: candidates.filter(Notes.isYours),
         title: "Post to GitHub",
     });
     if (notes == null) {

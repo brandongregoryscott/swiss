@@ -1765,6 +1765,9 @@ DESCRIPTION
   This works without a clone of the repo, and the agent is asked to check it has the pull request's branch before
   changing anything.
 
+  The notes you tick are remembered if you cancel, so S, F and P all open with the same ones ticked until you post, send
+  or copy them.
+
   A review unused for 30 days is deleted, unless it has notes you wrote.
 
 EXAMPLES

@@ -172,6 +172,28 @@ describe("Submission.post", () => {
         expect(createReview).not.toHaveBeenCalled();
     });
 
+    it("forgets the selection once it's posted", async () => {
+        stubCreate();
+        const picked = note({});
+        store.updateNotes(() => [picked]);
+        store.saveSelection({ key: true });
+
+        await post([picked]);
+
+        expect(store.selection()).toEqual({});
+    });
+
+    it("keeps the selection when GitHub refuses the review", async () => {
+        stubCreate().mockRejectedValue(new CommandError("HTTP 422"));
+        const picked = note({});
+        store.updateNotes(() => [picked]);
+        store.saveSelection({ key: true });
+
+        await expect(post([picked])).rejects.toThrow("422");
+
+        expect(store.selection()).toEqual({ key: true });
+    });
+
     it("leaves notes unposted when GitHub refuses the review", async () => {
         stubCreate().mockRejectedValue(new CommandError("HTTP 422"));
         const picked = note({});

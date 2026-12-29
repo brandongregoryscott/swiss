@@ -178,6 +178,17 @@ describe("Fix.copy", () => {
         ]);
     });
 
+    it("forgets the selection once it's copied", async () => {
+        vi.spyOn(Clipboard, "copy").mockResolvedValue();
+        const picked = note({});
+        store.updateNotes(() => [picked]);
+        store.saveSelection({ key: true });
+
+        await copyNotes([picked]);
+
+        expect(store.selection()).toEqual({});
+    });
+
     it("leaves notes unsent when they can't be copied", async () => {
         vi.spyOn(Clipboard, "copy").mockRejectedValue(
             new CommandError("no clipboard")

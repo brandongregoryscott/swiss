@@ -6,16 +6,23 @@ import type {
 } from "hunkdiff/extension";
 import { useSyncExternalStore } from "react";
 import type { Note } from "../dist/topics/hunk/notes.js";
+import type { ReviewStore } from "../dist/topics/hunk/review-store.js";
 import { Checklist } from "../dist/topics/hunk/checklist.js";
+import { Selection } from "../dist/topics/hunk/selection.js";
 
 type PickOptions<T> = {
     candidates: T[];
     // What enter does.
     confirm: string;
     label: (item: T) => string;
+    onClose?: (ticked: T[]) => void;
     subtitle?: string;
     ticked: T[];
     title: string;
+};
+
+type NotePickOptions = Omit<PickOptions<Note>, "onClose" | "ticked"> & {
+    isTickedByDefault: (note: Note) => boolean;
 };
 
 export type Pick = <T>(
@@ -109,9 +116,10 @@ export function registerPick(hunk: HunkExtensionAPI): Pick {
         if (candidates.length === 0) {
             return [];
         }
+        const list = new Checklist(candidates, ticked);
         picker = {
             ...options,
-            list: new Checklist(candidates, ticked),
+            list,
         } as unknown as Picker<unknown>;
         picked = null;
         publish();
@@ -125,8 +133,35 @@ export function registerPick(hunk: HunkExtensionAPI): Pick {
         context.panes.close(ID);
         picker = null;
         publish();
+        options.onClose?.(list.ticked);
         return picked as null | T[];
     };
+}
+
+export function pickNotes(
+    context: ExtensionCommandContext,
+    store: ReviewStore,
+    pick: Pick,
+    { isTickedByDefault, ...options }: NotePickOptions
+): Promise<Note[] | null> {
+    const { candidates } = options;
+    const ticked = Selection.ticked(
+        store.selection(),
+        candidates,
+        isTickedByDefault
+    );
+    return pick(context, {
+        ...options,
+        onClose: (after) =>
+            store.saveSelection(
+                Selection.save(store.selection(), {
+                    after,
+                    before: ticked,
+                    candidates,
+                })
+            ),
+        ticked,
+    });
 }
 
 export function countNotes(notes: Note[]): string {

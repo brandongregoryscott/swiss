@@ -12,6 +12,7 @@ import path from "node:path";
 import type { GitHubRepo } from "../../shared/git/github.js";
 import type { Note } from "./notes.js";
 import type { FilePatch } from "./patch.js";
+import type { SavedSelection } from "./selection.js";
 
 type FileCluster = {
     files: string[];
@@ -133,6 +134,10 @@ class ReviewStore {
         rmSync(path.join(this.directory, "ready"), { force: true });
     }
 
+    clearSelection(): void {
+        rmSync(path.join(this.directory, "selection.json"), { force: true });
+    }
+
     files(): FilePatch[] {
         return this.#readList("files.json");
     }
@@ -206,8 +211,17 @@ class ReviewStore {
         this.#write("pull-request.json", JSON.stringify(reviewed, null, 2));
     }
 
+    saveSelection(selection: SavedSelection): void {
+        this.#write("selection.json", JSON.stringify(selection));
+    }
+
     saveViewed(viewed: ViewedState): void {
         this.#write("viewed.json", JSON.stringify(viewed, null, 2));
+    }
+
+    selection(): SavedSelection {
+        const text = readIfExists(path.join(this.directory, "selection.json"));
+        return text == null ? {} : (JSON.parse(text) as SavedSelection);
     }
 
     stopReports(): void {

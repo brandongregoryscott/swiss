@@ -10,7 +10,7 @@ import { Text } from "../dist/shared/text.js";
 import { FixWorktrees } from "../dist/topics/hunk/fix-worktree.js";
 import { Fix } from "../dist/topics/hunk/fix.js";
 import { HunkSession } from "../dist/topics/hunk/session.js";
-import { countNotes, labelOf } from "./pick.tsx";
+import { countNotes, labelOf, pickNotes } from "./pick.tsx";
 
 export function registerFixNotes(
     hunk: HunkExtensionAPI,
@@ -70,7 +70,7 @@ async function fix(
         changedFiles === 0
             ? ""
             : `, which has ${changedFiles} uncommitted ${changedFiles === 1 ? "file" : "files"}`;
-    const notes = await pickNotes(context, store, pick, {
+    const notes = await pickFixable(context, store, pick, {
         confirm: "open Claude Code",
         subtitle: `On ${branch}, in ${isNew ? "a new worktree" : "your checkout"}${changes}: ${Text.displayPath(directory)}`,
         title: "Fix with Claude Code",
@@ -103,7 +103,7 @@ async function copy(
     if (reviewed == null || !hasCandidates(context, store)) {
         return;
     }
-    const notes = await pickNotes(context, store, pick, {
+    const notes = await pickFixable(context, store, pick, {
         confirm: "copy",
         subtitle: `To paste into an agent that has ${reviewed.branch} checked out`,
         title: "Copy for a running agent",
@@ -133,7 +133,7 @@ function hasCandidates(
 }
 
 // Null when it's cancelled or nothing is ticked.
-async function pickNotes(
+async function pickFixable(
     context: ExtensionCommandContext,
     store: ReviewStore,
     pick: Pick,
@@ -141,12 +141,12 @@ async function pickNotes(
 ): Promise<Note[] | null> {
     const saved = store.notes();
     const candidates = Fix.candidates(saved);
-    const notes = await pick(context, {
+    const notes = await pickNotes(context, store, pick, {
         ...text,
         candidates,
+        isTickedByDefault: (note) => !Fix.isSent(saved, note),
         label: (note) =>
             `${Fix.isSent(saved, note) ? "(sent) " : ""}${labelOf(note)}`,
-        ticked: candidates.filter((note) => !Fix.isSent(saved, note)),
     });
     if (notes?.length === 0) {
         context.notify("No notes were picked", "warning");

@@ -35,6 +35,17 @@ describe("ReviewStore", () => {
         expect(reopened.pid()).toBe(42);
     });
 
+    it("keeps the selection until it's cleared", () => {
+        store.saveSelection({ one: true });
+        const reopened = ReviewStore.forPullRequest(dataDir, REPO, 7);
+        const saved = reopened.selection();
+
+        reopened.clearSelection();
+
+        expect(saved).toEqual({ one: true });
+        expect(store.selection()).toEqual({});
+    });
+
     it("is empty before anything is saved", () => {
         expect(store.notes()).toEqual([]);
         expect(store.reports()).toEqual([]);

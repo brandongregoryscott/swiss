@@ -72,6 +72,7 @@ class Submission {
                 posted.has(note.key) ? { ...note, postedAt } : note
             )
         );
+        store.clearSelection();
     }
 
     // GitHub refuses the whole review if one comment is on a line outside its diff, like context
