@@ -1,4 +1,5 @@
 import { Flags } from "@oclif/core";
+import { formatDistanceStrict } from "date-fns";
 import { compact, isEmpty, uniq } from "lodash-es";
 import type { ListedPullRequest } from "../../topics/pr/pull-requests.js";
 import { Browser } from "../../shared/browser.js";
@@ -10,9 +11,17 @@ import {
 } from "../../shared/command.js";
 import { matchesSearch } from "../../shared/listing.js";
 import { Text } from "../../shared/text.js";
+import { PullRequestCache } from "../../topics/pr/cache.js";
 import { PullRequests } from "../../topics/pr/pull-requests.js";
 
+type LookUp = {
+    cachedAt: Date | null;
+    pullRequests: ListedPullRequest[];
+};
+
 const SCM_HOST = "github.com";
+
+const PICKER_MARKS_WIDTH = 6;
 
 class PrCommand extends SwissCommand {
     static override aliases = ["prs"];
@@ -55,6 +64,10 @@ WAITING is how long since the oldest review request that's still open, for one a
 
 REVIEWERS are the people and @teams whose review is requested, then the people who've reviewed it: ✓ approved, ✗ requested changes and • commented.
 
+The picker shows the same columns, with checks as ✓ passing, ✗ failing and ● running. Reviewers are left out when the terminal is too narrow for them.
+
+The list is cached for two minutes, whatever the search and flags. --refresh looks everything up again.
+
 Everything is looked up with GitHub's REST API rather than GraphQL, which has its own rate limit: one search, then four requests for each pull request that isn't a draft, and one for each repo to see whether you can merge into it.`;
 
     static override examples = [
@@ -75,6 +88,10 @@ Everything is looked up with GitHub's REST API rather than GraphQL, which has it
             char: "d",
             description: "Include draft pull requests",
         }),
+        refresh: Flags.boolean({
+            char: "r",
+            description: "Look everything up again instead of using the cache",
+        }),
     };
 
     async run(): Promise<void> {
@@ -82,13 +99,20 @@ Everything is looked up with GitHub's REST API rather than GraphQL, which has it
 
         const progress = this.terminal.spinner();
         progress.start("Looking up your pull requests");
-        const { hiddenDrafts, pullRequests } = await PullRequests.load({
-            drafts: flags.drafts,
-            scmHost: SCM_HOST,
-        }).finally(() => progress.clear());
+        const { cachedAt, pullRequests } = await this.#lookUp(
+            flags.refresh
+        ).finally(() => progress.clear());
 
         const now = new Date();
-        const matching = pullRequests.filter((listed) =>
+        const shown = flags.drafts
+            ? pullRequests
+            : pullRequests.filter((listed) => !listed.pullRequest.isDraft);
+        const hiddenDrafts = pullRequests.length - shown.length;
+        const cacheNote =
+            cachedAt == null
+                ? null
+                : `Looked up ${formatDistanceStrict(cachedAt, now)} ago; --refresh looks again`;
+        const matching = shown.filter((listed) =>
             matchesSearch(args.search, [
                 `${listed.pullRequest.repo.owner}/${listed.pullRequest.repo.name}`,
                 listed.pullRequest.title,
@@ -101,24 +125,29 @@ Everything is looked up with GitHub's REST API rather than GraphQL, which has it
                 ? `${Text.pluralize(hiddenDrafts, "draft")} not shown; --drafts includes them`
                 : null,
             ...reasons.map((reason) => `Couldn't look some up: ${reason}`),
+            cacheNote,
         ]).join("\n");
+        const labels = PullRequests.labels(matching, {
+            now,
+            style: this.style.bind(this),
+            width: this.terminal.promptWidth - PICKER_MARKS_WIDTH,
+        });
 
         await this.listItems<ListedPullRequest>({
             action: "open it in the browser",
-            choice: (listed) => ({
-                hint: compact([
-                    `${listed.status} for ${PullRequests.waiting(listed, now)}`,
-                    listed.checks == null ||
-                    PullRequests.describeChecks(listed.checks) === "—"
-                        ? null
-                        : `checks ${PullRequests.describeChecks(listed.checks)}`,
-                    PullRequests.describeReviewers(listed.reviewers),
-                ]).join(", "),
-                label: `${listed.pullRequest.repo.name}#${listed.pullRequest.number} ${listed.pullRequest.title}`,
+            choice: (listed, index) => ({
+                label: labels[index]!,
+                searchText: [
+                    ...PullRequests.row(listed, now),
+                    listed.pullRequest.repo.owner,
+                ].join(" "),
             }),
             columns: PullRequests.COLUMNS,
             dim: (listed) => listed.status === "draft",
-            empty: emptyMessage(args.search, hiddenDrafts),
+            empty: compact([
+                emptyMessage(args.search, hiddenDrafts),
+                cacheNote,
+            ]).join("\n"),
             footer: isEmpty(footer) ? null : footer,
             items: matching,
             noun: ["pull request", "pull requests"],
@@ -131,6 +160,17 @@ Everything is looked up with GitHub's REST API rather than GraphQL, which has it
             title: "Your open pull requests",
             verb: "Opened",
         });
+    }
+
+    async #lookUp(refresh: boolean): Promise<LookUp> {
+        const cache = new PullRequestCache(this.config.cacheDir, SCM_HOST);
+        const cached = refresh ? null : await cache.load();
+        if (cached != null) {
+            return { cachedAt: cached.at, pullRequests: cached.pullRequests };
+        }
+        const pullRequests = await PullRequests.load(SCM_HOST);
+        await cache.save(pullRequests);
+        return { cachedAt: null, pullRequests };
     }
 }
 

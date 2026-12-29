@@ -7,6 +7,7 @@ import type { Style } from "./text.js";
 import { Clipboard } from "./clipboard.js";
 import { UserError } from "./errors.js";
 import { CommandError } from "./exec.js";
+import { matchesTyped } from "./listing.js";
 import { Cancelled, Terminal } from "./terminal.js";
 import { Text } from "./text.js";
 
@@ -142,6 +143,9 @@ abstract class SwissCommand extends Command {
         }
 
         const { prompts } = this.terminal;
+        const choices = spec.items.map((item, index) =>
+            spec.choice(item, index)
+        );
         prompts.intro(spec.title);
         if (spec.footer != null) {
             prompts.log.info(spec.footer);
@@ -152,11 +156,12 @@ abstract class SwissCommand extends Command {
         for (;;) {
             const picked = await this.terminal.optional(
                 prompts.autocomplete({
+                    filter: (typed, option) =>
+                        matchesTyped(typed, choices[option.value]!),
                     initialValue: previous,
                     maxItems: 15,
                     message: `Pick one to ${spec.action} (Esc to finish)`,
-                    options: spec.items.map((item, index) => {
-                        const { hint, label } = spec.choice(item);
+                    options: choices.map(({ hint = "", label }, index) => {
                         return {
                             // Room for the label and the picker's own marks.
                             hint: Text.truncate(

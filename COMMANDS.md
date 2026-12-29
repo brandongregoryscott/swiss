@@ -2818,16 +2818,17 @@ List the pull requests you have open on GitHub, with what each is waiting on.
 
 ```
 USAGE
-  $ swiss pr [SEARCH] [-t] [-d]
+  $ swiss pr [SEARCH] [-t] [-d] [-r]
 
 ARGUMENTS
   [SEARCH]  Only show pull requests whose repo, title or status contains this, ignoring case, or matches a glob like
             'AWS_*'
 
 FLAGS
-  -d, --drafts  Include draft pull requests
-  -t, --table   Print a table instead of picking from a list; the default when there's no terminal or the output is
-                piped
+  -d, --drafts   Include draft pull requests
+  -r, --refresh  Look everything up again instead of using the cache
+  -t, --table    Print a table instead of picking from a list; the default when there's no terminal or the output is
+                 piped
 
 DESCRIPTION
   List the pull requests you have open on GitHub, with what each is waiting on.
@@ -2852,6 +2853,11 @@ DESCRIPTION
 
   REVIEWERS are the people and @teams whose review is requested, then the people who've reviewed it: ✓ approved, ✗
   requested changes and • commented.
+
+  The picker shows the same columns, with checks as ✓ passing, ✗ failing and ● running. Reviewers are left out when the
+  terminal is too narrow for them.
+
+  The list is cached for two minutes, whatever the search and flags. --refresh looks everything up again.
 
   Everything is looked up with GitHub's REST API rather than GraphQL, which has its own rate limit: one search, then
   four requests for each pull request that isn't a draft, and one for each repo to see whether you can merge into it.

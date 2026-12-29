@@ -296,6 +296,44 @@ describe("PullRequests.row", () => {
     });
 });
 
+describe("PullRequests.labels", () => {
+    const now = new Date("2026-12-10T00:00:00Z");
+    const style = (_: unknown, text: string) => text;
+    const listed = [
+        summarize({
+            activity: [approved("bob", "2026-12-06")],
+            state: { mergeableState: "clean" },
+        }),
+        summarize({
+            activity: [requested("@security", "2026-12-09")],
+            checks: { failing: 0, passing: 1, pending: 2 },
+            pullRequest: {
+                number: 12,
+                title: "Move the widget settings page to the design system",
+            },
+            state: { requestedReviewers: ["@security"] },
+        }),
+    ];
+
+    it("lines up the columns, cutting titles short to fit", () => {
+        const result = PullRequests.labels(listed, { now, style, width: 90 });
+
+        expect(result).toEqual([
+            "widget#7   ready to merge   ✓    4d  Add widgets                                 bob ✓",
+            "widget#12  awaiting review  ● 2  1d  Move the widget settings page to the desi…  @security",
+        ]);
+    });
+
+    it("leaves out reviewers when there's no room for them", () => {
+        const result = PullRequests.labels(listed, { now, style, width: 70 });
+
+        expect(result).toEqual([
+            "widget#7   ready to merge   ✓    4d  Add widgets",
+            "widget#12  awaiting review  ● 2  1d  Move the widget settings page to…",
+        ]);
+    });
+});
+
 function summarize(overrides: ProgressOverrides) {
     return PullRequests.summarize(
         { ...PULL_REQUEST, ...overrides.pullRequest },

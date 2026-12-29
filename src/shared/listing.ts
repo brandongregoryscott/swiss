@@ -2,8 +2,9 @@ import path from "node:path";
 
 // How an item shows in a list's picker.
 type ListChoice = {
-    hint: string;
+    hint?: string;
     label: string;
+    searchText?: string;
 };
 
 // How a list command shows its things, for SwissCommand.listItems: as a picker in a terminal, where
@@ -12,7 +13,7 @@ type ListSpec<T> = {
     // What picking one does, for the picker's message, like "open in VS Code".
     action: string;
     // How an item shows in the picker.
-    choice(item: T): ListChoice;
+    choice(item: T, index: number): ListChoice;
     // The table's header; row gives a row for each item.
     columns: string[];
     // Items to print dimmed in the table, like definitions a later one overrides.
@@ -54,5 +55,10 @@ function matchesSearch(search: string | undefined, fields: string[]): boolean {
     );
 }
 
+function matchesTyped(typed: string, choice: ListChoice): boolean {
+    const text = choice.searchText ?? `${choice.label} ${choice.hint ?? ""}`;
+    return text.toLowerCase().includes(typed.toLowerCase());
+}
+
 export type { ListChoice, ListSpec };
-export { matchesSearch };
+export { matchesSearch, matchesTyped };

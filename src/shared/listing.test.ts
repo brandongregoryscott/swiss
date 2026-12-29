@@ -3,7 +3,7 @@ import path from "node:path";
 import { describe, expect, it } from "vitest";
 import { SwissCommand } from "./command.js";
 import { CommandError } from "./exec.js";
-import { matchesSearch } from "./listing.js";
+import { matchesSearch, matchesTyped } from "./listing.js";
 import { ScriptedPrompts } from "./scripted-prompts.js";
 import { Terminal } from "./terminal.js";
 
@@ -140,5 +140,21 @@ describe("matchesSearch", () => {
         expect(matchesSearch("aws_*", ["AWS_PROFILE"])).toBe(true);
         expect(matchesSearch("AWS_*", ["MY_AWS_PROFILE"])).toBe(false);
         expect(matchesSearch("NODE_?NV", ["NODE_ENV"])).toBe(true);
+    });
+});
+
+describe("matchesTyped", () => {
+    it("searches the label and hint", () => {
+        const result = matchesTyped("THING", { hint: "a thing", label: "a" });
+
+        expect(result).toBe(true);
+    });
+
+    it("searches only the search text when there is some", () => {
+        const choice = { label: "\u001B[31mfailing", searchText: "failing" };
+
+        const result = matchesTyped("31", choice);
+
+        expect(result).toBe(false);
     });
 });

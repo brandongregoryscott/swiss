@@ -1,5 +1,5 @@
 import { formatDistanceStrict } from "date-fns";
-import { compact, isEmpty, maxBy, minBy, orderBy, uniq } from "lodash-es";
+import { compact, isEmpty, max, maxBy, minBy, orderBy, uniq } from "lodash-es";
 import { setTimeout } from "node:timers/promises";
 import type { Failure } from "../../shared/errors.js";
 import type {
@@ -8,10 +8,12 @@ import type {
     PullRequestState,
     ReviewActivity,
 } from "../../shared/git/github.js";
+import type { Style } from "../../shared/text.js";
 import { Concurrency } from "../../shared/concurrency.js";
 import { settle } from "../../shared/errors.js";
 import { GitHub } from "../../shared/git/github.js";
 import { PromiseCache } from "../../shared/promise-cache.js";
+import { Text } from "../../shared/text.js";
 
 type PullRequestStatus =
     | "approved"
@@ -60,14 +62,10 @@ type ListedPullRequest = {
     waitingSince: Date;
 };
 
-type PullRequestList = {
-    hiddenDrafts: number;
-    pullRequests: ListedPullRequest[];
-};
-
-type LoadOptions = {
-    drafts: boolean;
-    scmHost: string;
+type LabelOptions = {
+    now?: Date;
+    style(style: Style, text: string): string;
+    width: number;
 };
 
 const STATUS_ORDER: PullRequestStatus[] = [
@@ -91,6 +89,34 @@ const REVIEWER_MARKS: Record<ReviewerState, string> = {
     commented: " •",
     requested: "",
 };
+
+const STATUS_STYLES: Record<PullRequestStatus, Style> = {
+    approved: "cyan",
+    "awaiting review": "yellow",
+    "changes requested": "red",
+    "checks failing": "red",
+    commented: "magenta",
+    conflicts: "red",
+    draft: "gray",
+    "n/a": "gray",
+    "no reviewers": "blue",
+    "ready to merge": "green",
+};
+
+const SHORT_UNITS: Record<string, string> = {
+    day: "d",
+    hour: "h",
+    minute: "m",
+    month: "mo",
+    second: "s",
+    year: "y",
+};
+
+const COLUMN_GAP = "  ";
+
+const MIN_TITLE_WIDTH = 30;
+
+const MAX_REVIEWERS_WIDTH = 32;
 
 const LOOKUP_CONCURRENCY = 8;
 
@@ -126,28 +152,76 @@ class PullRequests {
             .join(", ");
     }
 
-    static async load(options: LoadOptions): Promise<PullRequestList> {
-        const found = await GitHub.searchOwnPullRequests(options.scmHost);
-        const shown = options.drafts
-            ? found
-            : found.filter((pullRequest) => !pullRequest.isDraft);
+    static labels(
+        pullRequests: ListedPullRequest[],
+        options: LabelOptions
+    ): string[] {
+        const { now = new Date(), style, width } = options;
+        const rows = pullRequests.map((listed) => ({
+            checks: shortChecks(listed.checks),
+            listed,
+            ref: `${listed.pullRequest.repo.name}#${listed.pullRequest.number}`,
+            reviewers: Text.truncate(
+                PullRequests.describeReviewers(listed.reviewers),
+                MAX_REVIEWERS_WIDTH
+            ),
+            title: listed.pullRequest.title,
+            waiting: shortWaiting(listed, now),
+        }));
+        const refWidth = longest(rows.map((row) => row.ref));
+        const statusWidth = longest(rows.map((row) => row.listed.status));
+        const checksWidth = longest(rows.map((row) => row.checks));
+        const waitingWidth = longest(rows.map((row) => row.waiting));
+        const reviewersWidth = longest(rows.map((row) => row.reviewers));
+        const remaining = Math.max(
+            width -
+                refWidth -
+                statusWidth -
+                checksWidth -
+                waitingWidth -
+                COLUMN_GAP.length * 4,
+            0
+        );
+        const besideReviewers = remaining - reviewersWidth - COLUMN_GAP.length;
+        const showReviewers =
+            reviewersWidth > 0 && besideReviewers >= MIN_TITLE_WIDTH;
+        const titleWidth = Math.min(
+            longest(rows.map((row) => row.title)),
+            showReviewers ? besideReviewers : remaining
+        );
+        return rows.map(({ checks, listed, ref, reviewers, title, waiting }) =>
+            compact([
+                ref.padEnd(refWidth),
+                style(
+                    STATUS_STYLES[listed.status],
+                    listed.status.padEnd(statusWidth)
+                ),
+                style(checksStyle(listed.checks), checks.padEnd(checksWidth)),
+                waiting.padStart(waitingWidth),
+                Text.truncate(title, titleWidth).padEnd(titleWidth),
+                showReviewers ? style("cyan", reviewers) : null,
+            ])
+                .join(COLUMN_GAP)
+                .trimEnd()
+        );
+    }
+
+    static async load(scmHost: string): Promise<ListedPullRequest[]> {
+        const found = await GitHub.searchOwnPullRequests(scmHost);
         const pushAccess = new PromiseCache<boolean>();
         const progress = await Promise.all(
-            Concurrency.map(shown, LOOKUP_CONCURRENCY, (pullRequest) =>
+            Concurrency.map(found, LOOKUP_CONCURRENCY, (pullRequest) =>
                 pullRequest.isDraft
                     ? Promise.resolve(null)
                     : settle(() => reviewProgress(pullRequest, pushAccess))
             )
         );
-        await recheckUnknownMergeability(shown, progress);
-        return {
-            hiddenDrafts: found.length - shown.length,
-            pullRequests: PullRequests.sort(
-                shown.map((pullRequest, index) =>
-                    PullRequests.summarize(pullRequest, progress[index]!)
-                )
-            ),
-        };
+        await recheckUnknownMergeability(found, progress);
+        return PullRequests.sort(
+            found.map((pullRequest, index) =>
+                PullRequests.summarize(pullRequest, progress[index]!)
+            )
+        );
     }
 
     static row(listed: ListedPullRequest, now = new Date()): string[] {
@@ -230,6 +304,42 @@ class PullRequests {
     static waiting(listed: ListedPullRequest, now = new Date()): string {
         return formatDistanceStrict(listed.waitingSince, now);
     }
+}
+
+function longest(cells: string[]): number {
+    return max(cells.map((cell) => cell.length)) ?? 0;
+}
+
+function shortChecks(checks: CheckCounts | null): string {
+    if (checks == null) {
+        return "—";
+    }
+    const parts = compact([
+        checks.failing > 0 ? `✗ ${checks.failing}` : null,
+        checks.pending > 0 ? `● ${checks.pending}` : null,
+    ]);
+    if (!isEmpty(parts)) {
+        return parts.join(" ");
+    }
+    return checks.passing > 0 ? "✓" : "—";
+}
+
+function checksStyle(checks: CheckCounts | null): Style {
+    if (checks == null) {
+        return "gray";
+    }
+    if (checks.failing > 0) {
+        return "red";
+    }
+    if (checks.pending > 0) {
+        return "yellow";
+    }
+    return checks.passing > 0 ? "green" : "gray";
+}
+
+function shortWaiting(listed: ListedPullRequest, now: Date): string {
+    const [count, unit] = PullRequests.waiting(listed, now).split(" ");
+    return `${count}${SHORT_UNITS[unit!.replace(/s$/, "")]}`;
 }
 
 async function reviewProgress(
@@ -386,5 +496,5 @@ function reviewedSince(
     return reviewedAt > startedAt ? reviewedAt : startedAt;
 }
 
-export type { ListedPullRequest, PullRequestList, PullRequestStatus, Reviewer };
+export type { ListedPullRequest, PullRequestStatus, Reviewer };
 export { PullRequests };
