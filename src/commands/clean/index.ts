@@ -172,31 +172,48 @@ In a git repo, only what git ignores is deleted, so a committed dist or build di
         caches: ToolCache[]
     ): Promise<void> {
         let freed = 0;
-        let failures = 0;
-        const fail = (name: string, reason: string): void => {
-            failures++;
-            this.log(`${name}  ${this.style("red", `error: ${reason}`)}`);
-        };
-        await Concurrency.inOrder(
-            targets,
-            Cleanup.CONCURRENCY,
-            (target) => Cleanup.remove(target.path),
-            (outcome, target) => {
+        let done = 0;
+        const errors: Array<{ name: string; reason: string }> = [];
+        const progress = this.terminal.spinner({ indicator: "timer" });
+        const deleting = (): string =>
+            `Deleting ${done} of ${targets.length}, ${Cleanup.formatSize(freed)} freed`;
+        progress.start(deleting());
+        try {
+            await Concurrency.inOrder(
+                targets,
+                Cleanup.CONCURRENCY,
+                (target) => Cleanup.remove(target.path),
+                (outcome, target) => {
+                    done++;
+                    if (outcome.status === "error") {
+                        errors.push({
+                            name: path.relative(root, outcome.path),
+                            reason: outcome.reason,
+                        });
+                    } else {
+                        freed += target.size;
+                    }
+                    progress.message(deleting());
+                }
+            );
+            for (const cache of caches) {
+                progress.message(
+                    `Emptying ${cache.name} cache, ${Cleanup.formatSize(cache.size)}`
+                );
+                const outcome = await ToolCaches.clean(cache);
                 if (outcome.status === "error") {
-                    fail(path.relative(root, outcome.path), outcome.reason);
+                    errors.push(outcome);
                 } else {
-                    freed += target.size;
+                    freed += outcome.freed;
                 }
             }
-        );
-        for (const cache of caches) {
-            const outcome = await ToolCaches.clean(cache);
-            if (outcome.status === "error") {
-                fail(outcome.name, outcome.reason);
-            } else {
-                freed += outcome.freed;
-            }
+        } finally {
+            progress.clear();
         }
+        for (const { name, reason } of errors) {
+            this.log(`${name}  ${this.style("red", `error: ${reason}`)}`);
+        }
+        const failures = errors.length;
         this.failed = failures > 0;
         this.log(
             failures === 0
