@@ -7,6 +7,7 @@ import {
     realpathSync,
     rmSync,
     symlinkSync,
+    utimesSync,
     writeFileSync,
 } from "node:fs";
 import { tmpdir } from "node:os";
@@ -123,6 +124,74 @@ describe("Cleanup", () => {
             expect(await find()).toEqual(["elsewhere/dist", "real/dist"]);
         });
 
+        it("finds temp files and Terraform providers, but keeps the selected workspace", async () => {
+            touch("app/.DS_Store");
+            touch("infra/.terraform/environment");
+            touch("infra/.terraform/providers/aws");
+            touch("providers/index.ts");
+
+            const result = await find();
+
+            expect(result).toEqual([
+                "app/.DS_Store",
+                "infra/.terraform/providers",
+            ]);
+        });
+
+        it("only cleans repos in a home directory, skipping what apps manage", async () => {
+            for (const repo of [".nvm", "Library/app", "code/api"]) {
+                mkdirSync(path.join(root, repo), { recursive: true });
+                git(path.join(root, repo), "init", "--quiet");
+                writeFileSync(
+                    path.join(root, repo, ".gitignore"),
+                    "node_modules\n"
+                );
+                touch(`${repo}/node_modules/npm/index.js`);
+            }
+            touch("Documents/build/thesis.pdf");
+
+            const result = await find({ home: root });
+
+            expect(result).toEqual(["code/api/node_modules"]);
+        });
+
+        it("applies the home directory's rules when cleaning above it", async () => {
+            touch("me/.vscode/extensions/lint/dist/index.js");
+            touch("shared/dist/index.js");
+
+            const result = await find({ home: path.join(root, "me") });
+
+            expect(result).toEqual([]);
+        });
+
+        it("leaves alone repos used recently", async () => {
+            for (const repo of ["active", "stale"]) {
+                mkdirSync(path.join(root, repo));
+                git(path.join(root, repo), "init", "--quiet");
+                writeFileSync(path.join(root, repo, ".gitignore"), "dist\n");
+                touch(`${repo}/dist/index.js`);
+                age(`${repo}/dist`);
+            }
+            age("stale/.git/HEAD");
+
+            const result = await find({ unusedForDays: 14 });
+
+            expect(result).toEqual(["stale/dist"]);
+        });
+
+        it("leaves alone recently modified directories in an unused repo", async () => {
+            git(root, "init", "--quiet");
+            writeFileSync(path.join(root, ".gitignore"), "dist\nout\n");
+            touch("dist/index.js");
+            touch("out/index.js");
+            age("dist");
+            age(".git/HEAD");
+
+            const result = await find({ unusedForDays: 14 });
+
+            expect(result).toEqual(["dist"]);
+        });
+
         it("finds nothing in an empty directory", async () => {
             expect(await find()).toEqual([]);
         });
@@ -198,9 +267,16 @@ describe("Cleanup", () => {
     });
 });
 
-async function find(): Promise<string[]> {
-    const paths = await Cleanup.find(root);
+async function find(
+    options?: Parameters<typeof Cleanup.find>[1]
+): Promise<string[]> {
+    const paths = await Cleanup.find(root, options);
     return paths.map((dir) => path.relative(root, dir));
+}
+
+function age(file: string): void {
+    const monthAgo = new Date(Date.now() - 30 * 24 * 60 * 60 * 1000);
+    utimesSync(path.join(root, file), monthAgo, monthAgo);
 }
 
 function touch(file: string): void {

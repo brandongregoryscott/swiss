@@ -1,9 +1,20 @@
-import { chunk, compact, flatten, groupBy, isEmpty, sortBy } from "lodash-es";
-import { readdir, rm } from "node:fs/promises";
+import type { Dirent } from "node:fs";
+import {
+    chunk,
+    compact,
+    flatten,
+    groupBy,
+    isEmpty,
+    max,
+    sortBy,
+} from "lodash-es";
+import { readdir, rm, stat } from "node:fs/promises";
+import { homedir } from "node:os";
 import path from "node:path";
 import { Concurrency } from "../../shared/concurrency.js";
-import { settle } from "../../shared/errors.js";
+import { nullIfMissing, settle } from "../../shared/errors.js";
 import { Exec } from "../../shared/exec.js";
+import { Files } from "../../shared/files.js";
 import { Git } from "../../shared/git/git.js";
 
 // Directories found in a git repo are only cleaned when they're ignored.
@@ -20,19 +31,54 @@ type RemoveOutcome =
 // A directory with a matching name, and the root of the git repo it's in, if any.
 type Candidate = { path: string; repo: null | string };
 
+type FindOptions = {
+    home?: string;
+    unusedForDays?: number;
+};
+
+type Search = {
+    candidates: Candidate[];
+    home: string;
+    reposOnly: boolean;
+};
+
 // Directories of installed dependencies and build output, which can be recreated.
 const CLEAN_NAMES = [
+    ".mypy_cache",
     ".next",
     ".nuxt",
     ".parcel-cache",
+    ".pytest_cache",
+    ".ruff_cache",
     ".svelte-kit",
     ".turbo",
+    ".venv",
+    "__pycache__",
     "build",
     "coverage",
     "dist",
     "node_modules",
     "out",
+    "target",
 ];
+
+const TEMP_FILE_NAMES = [
+    ".DS_Store",
+    ".eslintcache",
+    "npm-debug.log",
+    "yarn-error.log",
+];
+
+const HOME_SKIPPED = new Set([
+    "Applications",
+    "Library",
+    "Movies",
+    "Music",
+    "OrbStack",
+    "Pictures",
+]);
+
+const DAY_MS = 24 * 60 * 60 * 1000;
 
 // Paths passed to each git check-ignore, to stay under the argument length limit.
 const CHECK_IGNORE_BATCH = 200;
@@ -42,21 +88,36 @@ class Cleanup {
     // How many directories are measured or deleted at once.
     static readonly CONCURRENCY = 8;
 
-    // Directories under root to clean, sorted by path. Matching directories aren't searched
-    // inside, and neither are .git directories or symlinks.
+    static async diskUsage(dir: string): Promise<number> {
+        // du exits 1 when it can't read some of the files, but still counts the rest.
+        const output = await Exec.run("du", ["-sk", dir], { okExitCodes: [1] });
+        const kilobytes = Number.parseInt(output, 10);
+        return Number.isNaN(kilobytes) ? 0 : kilobytes * 1024;
+    }
+
+    // Directories and temp files under root to clean, sorted by path. Matching directories aren't
+    // searched inside, and neither are .git directories or symlinks.
     static async find(
         root: string,
-        names: string[] = CLEAN_NAMES
+        options: FindOptions = {}
     ): Promise<string[]> {
-        const candidates: Candidate[] = [];
-        await walk(root, await Git.repoRoot(root), new Set(names), candidates);
+        const { home = homedir(), unusedForDays = 0 } = options;
+        const search: Search = {
+            candidates: [],
+            home,
+            reposOnly: Files.isInside(root, home),
+        };
+        await walk(root, await Git.repoRoot(root), search);
 
         const kept = await Promise.all(
             Object.entries(
-                groupBy(candidates, (candidate) => candidate.repo ?? "")
-            ).map(([repo, group]) => {
+                groupBy(search.candidates, (candidate) => candidate.repo ?? "")
+            ).map(async ([repo, group]) => {
                 const paths = group.map((candidate) => candidate.path);
-                return isEmpty(repo) ? paths : ignoredPaths(repo, paths);
+                const cleanable = isEmpty(repo)
+                    ? paths
+                    : await ignoredPaths(repo, paths);
+                return unusedPaths(repo, cleanable, unusedForDays);
             })
         );
         return sortBy(flatten(kept));
@@ -75,11 +136,15 @@ class Cleanup {
         return `${rounded} ${SIZE_UNITS[unit]}`;
     }
 
+    static isTempFile(file: string): boolean {
+        return TEMP_FILE_NAMES.includes(path.basename(file));
+    }
+
     static async measure(paths: string[]): Promise<CleanTarget[]> {
         return Promise.all(
             Concurrency.map(paths, Cleanup.CONCURRENCY, async (dir) => ({
                 path: dir,
-                size: await diskUsage(dir),
+                size: await Cleanup.diskUsage(dir),
             }))
         );
     }
@@ -97,8 +162,7 @@ class Cleanup {
 async function walk(
     dir: string,
     repo: null | string,
-    names: Set<string>,
-    candidates: Candidate[]
+    search: Search
 ): Promise<void> {
     let entries;
     try {
@@ -113,16 +177,38 @@ async function walk(
         : repo;
     await Promise.all(
         entries.map(async (entry) => {
-            if (!entry.isDirectory() || entry.name === ".git") {
+            if (
+                entry.name === ".git" ||
+                (dir === search.home && isAppManaged(entry.name))
+            ) {
                 return;
             }
             const child = path.join(dir, entry.name);
-            if (names.has(entry.name)) {
-                candidates.push({ path: child, repo: currentRepo });
+            if (isCleanable(dir, entry)) {
+                if (currentRepo != null || !search.reposOnly) {
+                    search.candidates.push({ path: child, repo: currentRepo });
+                }
                 return;
             }
-            await walk(child, currentRepo, names, candidates);
+            if (entry.isDirectory()) {
+                await walk(child, currentRepo, search);
+            }
         })
+    );
+}
+
+function isAppManaged(name: string): boolean {
+    return name.startsWith(".") || HOME_SKIPPED.has(name);
+}
+
+function isCleanable(dir: string, entry: Dirent): boolean {
+    if (entry.isFile()) {
+        return TEMP_FILE_NAMES.includes(entry.name);
+    }
+    return (
+        entry.isDirectory() &&
+        (CLEAN_NAMES.includes(entry.name) ||
+            (entry.name === "providers" && path.basename(dir) === ".terraform"))
     );
 }
 
@@ -146,12 +232,34 @@ async function ignoredPaths(repo: string, paths: string[]): Promise<string[]> {
     return paths.filter((dir) => ignored.has(dir));
 }
 
-async function diskUsage(dir: string): Promise<number> {
-    // du exits 1 when it can't read some of the files, but still counts the rest.
-    const output = await Exec.run("du", ["-sk", dir], { okExitCodes: [1] });
-    const kilobytes = Number.parseInt(output, 10);
-    return Number.isNaN(kilobytes) ? 0 : kilobytes * 1024;
+async function unusedPaths(
+    repo: string,
+    paths: string[],
+    days: number
+): Promise<string[]> {
+    if (days === 0 || isEmpty(paths)) {
+        return paths;
+    }
+    const cutoff = Date.now() - days * DAY_MS;
+    if (!isEmpty(repo)) {
+        const gitDir = await Git.run(repo, "rev-parse", "--absolute-git-dir");
+        const used = await Promise.all(
+            ["HEAD", "index", "logs/HEAD"].map((file) =>
+                modifiedAt(path.join(gitDir, file))
+            )
+        );
+        if (max(used)! > cutoff) {
+            return [];
+        }
+    }
+    const modified = await Promise.all(paths.map(modifiedAt));
+    return paths.filter((_, index) => modified[index]! <= cutoff);
+}
+
+async function modifiedAt(file: string): Promise<number> {
+    const stats = await stat(file).catch(nullIfMissing);
+    return stats?.mtimeMs ?? 0;
 }
 
 export type { CleanTarget, RemoveOutcome };
-export { CLEAN_NAMES, Cleanup };
+export { CLEAN_NAMES, Cleanup, TEMP_FILE_NAMES };

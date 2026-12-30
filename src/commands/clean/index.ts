@@ -1,13 +1,19 @@
 import { Args, Flags } from "@oclif/core";
-import { isEmpty, sumBy } from "lodash-es";
+import { compact, isEmpty, partition, sumBy } from "lodash-es";
 import { realpath } from "node:fs/promises";
 import path from "node:path";
+import type { ToolCache } from "../../topics/clean/caches.js";
 import type { CleanTarget } from "../../topics/clean/clean.js";
 import { SwissCommand } from "../../shared/command.js";
 import { Concurrency } from "../../shared/concurrency.js";
 import { Files } from "../../shared/files.js";
 import { Text } from "../../shared/text.js";
-import { CLEAN_NAMES, Cleanup } from "../../topics/clean/clean.js";
+import { ToolCaches } from "../../topics/clean/caches.js";
+import {
+    CLEAN_NAMES,
+    Cleanup,
+    TEMP_FILE_NAMES,
+} from "../../topics/clean/clean.js";
 
 class Clean extends SwissCommand {
     static override args = {
@@ -19,11 +25,15 @@ class Clean extends SwissCommand {
 
     static override cancelled = "Nothing deleted";
 
-    static override description = `Delete dependency and build output directories, like node_modules and dist, anywhere under a directory.
+    static override description = `Delete dependencies, build output and temp files anywhere under a directory, and optionally your package managers' caches.
 
-These directories are cleaned: ${CLEAN_NAMES.join(", ")}. The ones found are listed with their sizes, and nothing is deleted until you confirm. Directories inside them aren't searched, and neither are .git directories or symlinked directories.
+These directories are cleaned: ${CLEAN_NAMES.join(", ")}, and the providers in .terraform. So are these files: ${TEMP_FILE_NAMES.join(", ")}. What's found is listed with its size, and nothing is deleted until you confirm. Directories inside them aren't searched, and neither are .git directories or symlinked directories.
 
-In a git repo, a directory is only deleted when git ignores it, so a committed dist or build directory is left alone. Outside a git repo, every directory with one of those names is deleted.
+In a git repo, only what git ignores is deleted, so a committed dist or build directory is left alone. Outside a git repo, everything with one of those names is deleted, unless you're cleaning your home directory or one above it: then only git repos are cleaned, and hidden directories, Library, Applications, Movies, Music, OrbStack and Pictures in your home directory are skipped, since apps keep their own files there.
+
+--unused-for leaves alone repos you've used recently, going by their last commit, checkout or staged change, and anything modified since.
+
+--caches also empties the caches of the tools you have installed, using each tool's own command: ${ToolCaches.NAMES.join(", ")}. They're downloaded or built again when needed. Homebrew's also removes old versions of what you have installed.
 
 --yes is required when there's no terminal to confirm in.`;
 
@@ -35,14 +45,29 @@ In a git repo, a directory is only deleted when git ignores it, so a committed d
                 "See what would be deleted across every project in ~/code",
         },
         {
+            command:
+                "<%= config.bin %> <%= command.id %> ~ --unused-for 14 --caches",
+            description:
+                "Clean every repo in your home directory you haven't used for two weeks, and package manager caches",
+        },
+        {
             command: "<%= config.bin %> <%= command.id %> --yes",
             description: "Delete without asking",
         },
     ];
 
     static override flags = {
+        caches: Flags.boolean({
+            description: "Also empty package manager caches",
+        }),
         "dry-run": Flags.boolean({
             description: "List what would be deleted without deleting anything",
+        }),
+        "unused-for": Flags.integer({
+            default: 0,
+            description: "Only clean repos you haven't used for this many days",
+            helpValue: "<days>",
+            min: 0,
         }),
         yes: Flags.boolean({
             char: "y",
@@ -66,60 +91,119 @@ In a git repo, a directory is only deleted when git ignores it, so a committed d
 
         const progress = this.terminal.spinner();
         progress.start(`Searching ${Text.displayPath(root)}`);
-        const targets = await Cleanup.measure(await Cleanup.find(root));
+        const [targets, caches] = await Promise.all([
+            Cleanup.find(root, { unusedForDays: flags["unused-for"] }).then(
+                (paths) => Cleanup.measure(paths)
+            ),
+            flags.caches ? ToolCaches.find() : [],
+        ]);
         progress.clear();
 
-        if (isEmpty(targets)) {
+        if (isEmpty(targets) && isEmpty(caches)) {
             this.log(`Nothing to clean in ${Text.displayPath(root)}`);
             return;
         }
 
-        this.table(
-            [
-                ["SIZE", "DIRECTORY"],
-                ...targets.map((target) => [
-                    Cleanup.formatSize(target.size),
-                    path.relative(root, target.path),
-                ]),
-            ],
-            { fit: false }
+        const [files, directories] = partition(targets, (target) =>
+            Cleanup.isTempFile(target.path)
         );
+        this.#list(root, directories, files, caches);
 
-        const summary = `${Text.pluralize(targets.length, "directory", "directories")} (${Cleanup.formatSize(sumBy(targets, "size"))})`;
+        const parts = compact([
+            !isEmpty(directories) &&
+                Text.pluralize(directories.length, "directory", "directories"),
+            !isEmpty(files) && Text.pluralize(files.length, "temp file"),
+            !isEmpty(caches) && Text.pluralize(caches.length, "cache"),
+        ]);
+        const summary = `${parts.join(", ")} (${Cleanup.formatSize(sumBy(targets, "size") + sumBy(caches, "size"))})`;
         if (flags["dry-run"]) {
             this.log(`\nWould delete ${summary}`);
             return;
         }
 
         await consent.confirm(`Delete ${summary}?`);
-        await this.#remove(root, targets);
+        await this.#remove(root, targets, caches);
     }
 
-    async #remove(root: string, targets: CleanTarget[]): Promise<void> {
+    #list(
+        root: string,
+        directories: CleanTarget[],
+        files: CleanTarget[],
+        caches: ToolCache[]
+    ): void {
+        if (!isEmpty(directories) || !isEmpty(files)) {
+            this.table(
+                [
+                    ["SIZE", "PATH"],
+                    ...directories.map((target) => [
+                        Cleanup.formatSize(target.size),
+                        path.relative(root, target.path),
+                    ]),
+                    ...(isEmpty(files)
+                        ? []
+                        : [
+                              [
+                                  Cleanup.formatSize(sumBy(files, "size")),
+                                  Text.pluralize(files.length, "temp file"),
+                              ],
+                          ]),
+                ],
+                { fit: false }
+            );
+        }
+        if (!isEmpty(caches)) {
+            this.table(
+                [
+                    ["SIZE", "CACHE", "COMMAND"],
+                    ...caches.map((cache) => [
+                        Cleanup.formatSize(cache.size),
+                        cache.name,
+                        cache.command.join(" "),
+                    ]),
+                ],
+                { fit: false }
+            );
+        }
+    }
+
+    async #remove(
+        root: string,
+        targets: CleanTarget[],
+        caches: ToolCache[]
+    ): Promise<void> {
         let freed = 0;
         let failures = 0;
+        const fail = (name: string, reason: string): void => {
+            failures++;
+            this.log(`${name}  ${this.style("red", `error: ${reason}`)}`);
+        };
         await Concurrency.inOrder(
             targets,
             Cleanup.CONCURRENCY,
             (target) => Cleanup.remove(target.path),
             (outcome, target) => {
                 if (outcome.status === "error") {
-                    failures++;
-                    this.log(
-                        `${path.relative(root, outcome.path)}  ${this.style("red", `error: ${outcome.reason}`)}`
-                    );
+                    fail(path.relative(root, outcome.path), outcome.reason);
                 } else {
                     freed += target.size;
                 }
             }
         );
+        for (const cache of caches) {
+            const outcome = await ToolCaches.clean(cache);
+            if (outcome.status === "error") {
+                fail(outcome.name, outcome.reason);
+            } else {
+                freed += outcome.freed;
+            }
+        }
         this.failed = failures > 0;
         this.log(
             failures === 0
                 ? this.style("green", `Freed ${Cleanup.formatSize(freed)}`)
                 : this.style(
                       "yellow",
-                      `Freed ${Cleanup.formatSize(freed)}, but couldn't delete ${Text.pluralize(failures, "directory", "directories")}`
+                      `Freed ${Cleanup.formatSize(freed)}, but couldn't delete ${Text.pluralize(failures, "item")}`
                   )
         );
     }

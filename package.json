@@ -52,7 +52,7 @@
                 "description": "Keep this Mac awake"
             },
             "clean": {
-                "description": "Delete dependency and build output directories"
+                "description": "Delete dependencies, build output, temp files and package manager caches"
             },
             "config": {
                 "description": "Manage the swiss config file"

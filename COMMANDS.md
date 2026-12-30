@@ -479,28 +479,42 @@ EXAMPLES
 
 ## `swiss clean [DIR]`
 
-Delete dependency and build output directories, like node_modules and dist, anywhere under a directory.
+Delete dependencies, build output and temp files anywhere under a directory, and optionally your package managers' caches.
 
 ```
 USAGE
-  $ swiss clean [DIR] [--dry-run] [-y]
+  $ swiss clean [DIR] [--caches] [--dry-run] [--unused-for <days>] [-y]
 
 ARGUMENTS
   [DIR]  [default: .] Directory to clean
 
 FLAGS
-  -y, --yes      Delete without asking first
-      --dry-run  List what would be deleted without deleting anything
+  -y, --yes                Delete without asking first
+      --caches             Also empty package manager caches
+      --dry-run            List what would be deleted without deleting anything
+      --unused-for=<days>  Only clean repos you haven't used for this many days
 
 DESCRIPTION
-  Delete dependency and build output directories, like node_modules and dist, anywhere under a directory.
+  Delete dependencies, build output and temp files anywhere under a directory, and optionally your package managers'
+  caches.
 
-  These directories are cleaned: .next, .nuxt, .parcel-cache, .svelte-kit, .turbo, build, coverage, dist, node_modules,
-  out. The ones found are listed with their sizes, and nothing is deleted until you confirm. Directories inside them
-  aren't searched, and neither are .git directories or symlinked directories.
+  These directories are cleaned: .mypy_cache, .next, .nuxt, .parcel-cache, .pytest_cache, .ruff_cache, .svelte-kit,
+  .turbo, .venv, __pycache__, build, coverage, dist, node_modules, out, target, and the providers in .terraform. So are
+  these files: .DS_Store, .eslintcache, npm-debug.log, yarn-error.log. What's found is listed with its size, and nothing
+  is deleted until you confirm. Directories inside them aren't searched, and neither are .git directories or symlinked
+  directories.
 
-  In a git repo, a directory is only deleted when git ignores it, so a committed dist or build directory is left alone.
-  Outside a git repo, every directory with one of those names is deleted.
+  In a git repo, only what git ignores is deleted, so a committed dist or build directory is left alone. Outside a git
+  repo, everything with one of those names is deleted, unless you're cleaning your home directory or one above it: then
+  only git repos are cleaned, and hidden directories, Library, Applications, Movies, Music, OrbStack and Pictures in
+  your home directory are skipped, since apps keep their own files there.
+
+  --unused-for leaves alone repos you've used recently, going by their last commit, checkout or staged change, and
+  anything modified since.
+
+  --caches also empties the caches of the tools you have installed, using each tool's own command: Bun, Go builds, Go
+  modules, Homebrew, npm, pip, uv. They're downloaded or built again when needed. Homebrew's also removes old versions
+  of what you have installed.
 
   --yes is required when there's no terminal to confirm in.
 
@@ -510,6 +524,10 @@ EXAMPLES
   See what would be deleted across every project in ~/code
 
     $ swiss clean ~/code --dry-run
+
+  Clean every repo in your home directory you haven't used for two weeks, and package manager caches
+
+    $ swiss clean ~ --unused-for 14 --caches
 
   Delete without asking
 
