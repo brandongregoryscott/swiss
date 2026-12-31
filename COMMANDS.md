@@ -64,6 +64,7 @@
 - [`swiss loc [DIR]`](#swiss-loc-dir)
 - [`swiss loc authors [DIR]`](#swiss-loc-authors-dir)
 - [`swiss loc history [DIR]`](#swiss-loc-history-dir)
+- [`swiss local-network`](#swiss-local-network)
 - [`swiss note [TEXT...] [-c] [-l <value>] [-t]`](#swiss-note-text--c--l-value--t)
 - [`swiss note copy [NOTE]`](#swiss-note-copy-note)
 - [`swiss note list [SEARCH]`](#swiss-note-list-search)
@@ -2356,6 +2357,24 @@ EXAMPLES
   Print the latest point as JSON
 
     $ swiss loc history --json | jq '.[-1]'
+```
+
+## `swiss local-network`
+
+Open the Local Network privacy settings, to fix Chrome not reaching apps on your network.
+
+```
+USAGE
+  $ swiss local-network
+
+DESCRIPTION
+  Open the Local Network privacy settings, to fix Chrome not reaching apps on your network.
+
+  macOS sometimes blocks Google Chrome from local network addresses even though it's allowed. Turning its toggle off and
+  on again often fixes it; if it doesn't, restart your Mac.
+
+EXAMPLES
+  $ swiss local-network
 ```
 
 ## `swiss note [TEXT...] [-c] [-l <value>] [-t]`

@@ -90,6 +90,9 @@
             "loc": {
                 "description": "Count the lines of code in a git repo, chart them over time, and see who wrote them"
             },
+            "local-network": {
+                "description": "Open the Local Network privacy settings, to fix Chrome not reaching apps on your network"
+            },
             "note": {
                 "description": "Jot down notes and snippets outside any repo, and copy them back later"
             },
